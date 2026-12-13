@@ -105,7 +105,23 @@ export default function TripPreparation({ bookingId }) {
                       }
                     />
                     <span>
-                      {item.label} {item.custom && <small>(Mục riêng)</small>}
+                      {item.label}{' '}
+                      {item.rented && (
+                        <small
+                          style={{
+                            display: 'inline-block',
+                            marginLeft: '6px',
+                            padding: '1px 7px',
+                            borderRadius: '999px',
+                            background: 'rgba(16, 185, 129, 0.14)',
+                            color: '#047857',
+                            fontWeight: 700,
+                          }}
+                        >
+                          Đã thuê (SL: {item.rentedQuantity || 1})
+                        </small>
+                      )}{' '}
+                      {item.custom && <small>(Mục riêng)</small>}
                     </span>
                   </label>
                   {item.custom && (
@@ -122,26 +138,35 @@ export default function TripPreparation({ bookingId }) {
               ))}
             </ul>
             <form
+              style={{ marginTop: '14px' }}
               onSubmit={(e) => {
                 e.preventDefault();
                 act(() => api.post(path, { label }));
               }}
             >
-              <label className="field">
+              <label className="field" style={{ marginBottom: 0 }}>
                 Thêm đồ cần chuẩn bị
-                <input
-                  required
-                  maxLength={500}
-                  value={label}
-                  disabled={busy}
-                  onChange={(e) => setLabel(e.target.value)}
-                />
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginTop: '6px' }}>
+                  <input
+                    required
+                    maxLength={500}
+                    placeholder="VD: Áo mưa bộ, đèn pin đội đầu, găng tay..."
+                    value={label}
+                    disabled={busy}
+                    style={{ flex: '1 1 240px', margin: 0 }}
+                    onChange={(e) => setLabel(e.target.value)}
+                  />
+                  <button
+                    className="btn btn-outline"
+                    style={{ whiteSpace: 'nowrap', height: '42px' }}
+                    disabled={busy || !label.trim()}
+                  >
+                    Thêm mục
+                  </button>
+                </div>
               </label>
-              <button className="btn btn-outline" disabled={busy || !label.trim()}>
-                Thêm mục
-              </button>
             </form>
-            <p className="small muted">
+            <p className="small muted" style={{ margin: '12px 0 14px' }}>
               Để hỏi AI về chuyến này, mở Hỏi AI và nêu “Booking #{bookingId} cần chuẩn bị gì?”. AI không được
               đọc ghi chú checklist riêng hoặc khai báo sức khỏe.
             </p>

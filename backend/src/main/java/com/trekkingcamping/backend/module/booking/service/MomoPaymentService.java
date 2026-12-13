@@ -18,8 +18,16 @@ public class MomoPaymentService {
     }
 
     public Checkout start(String email, Long bookingId) {
+        return startWithAttempt(email, () -> store.prepare(email, bookingId));
+    }
+
+    public Checkout startGearRental(String email, Long rentalOrderId) {
+        return startWithAttempt(email, () -> store.prepareGearRental(email, rentalOrderId, "MOMO_SANDBOX"));
+    }
+
+    private Checkout startWithAttempt(String email, java.util.function.Supplier<MomoPaymentStore.Attempt> preparer) {
         config.requireCheckout(); // Missing config must not leave an unusable pending transaction.
-        var attempt = store.prepare(email, bookingId);
+        var attempt = preparer.get();
         JsonNode response = gateway.create(attempt);
         int code = response.path("resultCode").asInt();
         if (code != 0) {

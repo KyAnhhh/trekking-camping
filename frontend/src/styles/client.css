@@ -67,7 +67,8 @@
 .search-dock {
   position: relative;
   z-index: 2;
-  margin-top: -44px;
+  margin-top: 28px;
+  margin-bottom: 12px;
 }
 .trip-search {
   display: grid;

@@ -32,7 +32,12 @@ public class AdminOperationsService {
     public record BookingRow(Long id,String code,String tour,String contactName,String status,String participationStatus,
             LocalDate departureDate,Integer people,BigDecimal amount,LocalDateTime deadline) {}
     public record PaymentRow(Long id,Long bookingId,String bookingCode,String orderId,String method,String status,
-            BigDecimal amount,LocalDateTime paidAt,Boolean checkoutExpired,boolean canReconcile) {}
+            BigDecimal amount,LocalDateTime paidAt,Boolean checkoutExpired,boolean canReconcile,
+            String paymentTarget,Long gearRentalOrderId,String gearOrderCode,
+            BigDecimal refundAmount,String refundReferenceCode,String refundNote,
+            String refundBankName,String refundAccountNumber,String refundAccountName,
+            LocalDateTime refundedAt,String refundedBy) {}
+    public record ConfirmRefundInput(BigDecimal refundAmount,String refundReferenceCode,String refundNote) {}
     public record ReviewRow(Long id,Long bookingId,Long tourId,String tour,String author,Integer rating,String comment,
             boolean approved,LocalDateTime createdAt) {}
     public record Moderation(Boolean expectedApproved,Boolean approved) {}
@@ -42,6 +47,12 @@ public class AdminOperationsService {
     private final TourReviewRepository reviews;private final UserRepository users;
     private final VnpayPaymentService vnpay;private final MomoPaymentService momo;private final VnpayGateway gateway;
     private final MomoPaymentStore store;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.trekkingcamping.backend.module.gear.repository.GearRentalOrderRepository gearRentalOrders;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.trekkingcamping.backend.module.notification.service.NotificationService notifications;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.trekkingcamping.backend.module.booking.websocket.BookingWebSocketHandler webSocketHandler;
     public AdminOperationsService(BookingRepository bookings,PaymentTransactionRepository payments,TourReviewRepository reviews,
             UserRepository users,VnpayPaymentService vnpay,MomoPaymentService momo,VnpayGateway gateway,MomoPaymentStore store) {
         this.bookings=bookings;this.payments=payments;this.reviews=reviews;this.users=users;
@@ -115,14 +126,96 @@ public class AdminOperationsService {
     }
     @Transactional(readOnly=true)
     public PageResult<PaymentRow> payments(String email,String status,int page) {
-        admin(email);allowed(status,Set.of("ALL","PENDING","SUCCESS","FAILED","EXPIRED","REFUND_REQUIRED"));
-        Specification<PaymentTransaction> spec=(root,q,cb)->"ALL".equals(status)?cb.conjunction():cb.equal(root.get("status"),status);
+        admin(email);allowed(status,Set.of("ALL","ACTION_REQUIRED","PENDING","SUCCESS","FAILED","EXPIRED","REFUND_REQUIRED","REFUNDED"));
+        Specification<PaymentTransaction> spec=(root,q,cb)->"ALL".equals(status)?cb.conjunction():"ACTION_REQUIRED".equals(status)?cb.or(cb.equal(root.get("status"),"PENDING"),cb.equal(root.get("status"),"REFUND_REQUIRED")):cb.equal(root.get("status"),status);
         return PageResult.of(payments.findAll(spec,page(page)).map(p->{
             Boolean expired=null;
             if("VNPAY_SANDBOX".equals(p.getPaymentMethod()) && "PENDING".equals(p.getStatus()))try { expired=gateway.expired(p.getTransactionCode()); }catch(RuntimeException ignored) {}
-            return new PaymentRow(p.getId(),p.getBooking().getId(),p.getBooking().getBookingCode(),p.getTransactionCode(),p.getPaymentMethod(),p.getStatus(),
-                    p.getAmount(),p.getPaidAt(),expired,"PENDING".equals(p.getStatus()) && Set.of("VNPAY_SANDBOX","MOMO_SANDBOX").contains(Objects.toString(p.getPaymentMethod(),"")));
+            Long bookingId = p.getBooking() != null ? p.getBooking().getId() : null;
+            String bookingCode = p.getBooking() != null ? p.getBooking().getBookingCode() : null;
+            Long gearOrderId = p.getGearRentalOrder() != null ? p.getGearRentalOrder().getId() : null;
+            String gearOrderCode = p.getGearRentalOrder() != null ? p.getGearRentalOrder().getOrderCode() : null;
+            String target = p.getPaymentTarget() != null ? p.getPaymentTarget() : (gearOrderId != null ? "GEAR_RENTAL" : "TOUR_BOOKING");
+            String bankName = p.getRefundBankName() != null ? p.getRefundBankName() : (p.getGearRentalOrder() != null ? p.getGearRentalOrder().getRefundBankName() : null);
+            String accNum = p.getRefundAccountNumber() != null ? p.getRefundAccountNumber() : (p.getGearRentalOrder() != null ? p.getGearRentalOrder().getRefundAccountNumber() : null);
+            String accName = p.getRefundAccountName() != null ? p.getRefundAccountName() : (p.getGearRentalOrder() != null ? p.getGearRentalOrder().getRefundAccountName() : null);
+            return new PaymentRow(p.getId(),bookingId,bookingCode,p.getTransactionCode(),p.getPaymentMethod(),p.getStatus(),
+                    p.getAmount(),p.getPaidAt(),expired,"PENDING".equals(p.getStatus()) && Set.of("VNPAY_SANDBOX","MOMO_SANDBOX").contains(Objects.toString(p.getPaymentMethod(),"")),
+                    target,gearOrderId,gearOrderCode,p.getRefundAmount(),p.getRefundReferenceCode(),p.getRefundNote(),
+                    bankName,accNum,accName,p.getRefundedAt(),p.getRefundedBy());
         }));
+    }
+
+    @Transactional
+    public PaymentRow confirmRefund(String email, Long transactionId, ConfirmRefundInput input) {
+        admin(email);
+        PaymentTransaction p = payments.findById(transactionId).orElseThrow(AdminOperationsService::missing);
+        if (!"REFUND_REQUIRED".equals(p.getStatus())) {
+            throw conflict("Chỉ có thể xác nhận hoàn tiền cho giao dịch đang ở trạng thái REFUND_REQUIRED.");
+        }
+        BigDecimal finalRefund = input != null && input.refundAmount() != null
+                ? input.refundAmount()
+                : (p.getRefundAmount() != null ? p.getRefundAmount() : p.getAmount());
+        if (finalRefund == null || finalRefund.compareTo(BigDecimal.ZERO) < 0 || (p.getAmount() != null && finalRefund.compareTo(p.getAmount()) > 0)) {
+            throw new IllegalArgumentException("Số tiền hoàn không hợp lệ.");
+        }
+        String refCode = input != null && input.refundReferenceCode() != null ? input.refundReferenceCode().trim() : null;
+        String note = input != null && input.refundNote() != null ? input.refundNote().trim() : p.getRefundNote();
+
+        LocalDateTime now = LocalDateTime.now();
+        p.setStatus("REFUNDED");
+        p.setRefundAmount(finalRefund);
+        p.setRefundReferenceCode(refCode);
+        p.setRefundNote(note);
+        p.setRefundedAt(now);
+        p.setRefundedBy(email);
+        payments.save(p);
+
+        if (p.getGearRentalOrder() != null && gearRentalOrders != null) {
+            var order = p.getGearRentalOrder();
+            order.setDepositRefunded(true);
+            order.setRefundStatus("REFUNDED");
+            order.setFinalRefundAmount(finalRefund);
+            if (refCode != null && !refCode.isBlank()) {
+                order.setRefundReferenceCode(refCode);
+            }
+            order.setUpdatedAt(now);
+            gearRentalOrders.save(order);
+        }
+
+        if (p.getBooking() != null && notifications != null) {
+            notifications.booking(p.getBooking(), "PAYMENT:" + p.getTransactionCode() + ":REFUNDED",
+                    "Đã hoàn tiền giao dịch " + p.getTransactionCode(),
+                    "Quản trị viên đã xác nhận hoàn " + finalRefund + " đ" + (refCode != null && !refCode.isBlank() ? " (Mã GD: " + refCode + ")" : "") + ".");
+        }
+
+        try {
+            if (webSocketHandler != null) {
+                Map<String, Object> payload = new HashMap<>();
+                payload.put("transactionId", p.getId());
+                payload.put("orderId", p.getTransactionCode());
+                payload.put("bookingId", p.getBooking() != null ? p.getBooking().getId() : null);
+                payload.put("gearRentalOrderId", p.getGearRentalOrder() != null ? p.getGearRentalOrder().getId() : null);
+                payload.put("refundAmount", finalRefund);
+                payload.put("refundReferenceCode", refCode);
+                payload.put("status", "REFUNDED");
+                payload.put("message", "Đã xác nhận hoàn tiền " + finalRefund + " đ cho giao dịch " + p.getTransactionCode());
+                webSocketHandler.broadcast("PAYMENT_REFUNDED", payload);
+            }
+        } catch (Exception ignored) {}
+
+        Long bookingId = p.getBooking() != null ? p.getBooking().getId() : null;
+        String bookingCode = p.getBooking() != null ? p.getBooking().getBookingCode() : null;
+        Long gearOrderId = p.getGearRentalOrder() != null ? p.getGearRentalOrder().getId() : null;
+        String gearOrderCode = p.getGearRentalOrder() != null ? p.getGearRentalOrder().getOrderCode() : null;
+        String target = p.getPaymentTarget() != null ? p.getPaymentTarget() : (gearOrderId != null ? "GEAR_RENTAL" : "TOUR_BOOKING");
+        String bankName = p.getRefundBankName() != null ? p.getRefundBankName() : (p.getGearRentalOrder() != null ? p.getGearRentalOrder().getRefundBankName() : null);
+        String accNum = p.getRefundAccountNumber() != null ? p.getRefundAccountNumber() : (p.getGearRentalOrder() != null ? p.getGearRentalOrder().getRefundAccountNumber() : null);
+        String accName = p.getRefundAccountName() != null ? p.getRefundAccountName() : (p.getGearRentalOrder() != null ? p.getGearRentalOrder().getRefundAccountName() : null);
+        return new PaymentRow(p.getId(), bookingId, bookingCode, p.getTransactionCode(), p.getPaymentMethod(), p.getStatus(),
+                p.getAmount(), p.getPaidAt(), null, false, target, gearOrderId, gearOrderCode,
+                p.getRefundAmount(), p.getRefundReferenceCode(), p.getRefundNote(),
+                bankName, accNum, accName, p.getRefundedAt(), p.getRefundedBy());
     }
     // External query runs outside a DB transaction. Existing stores verify results and lock rows when applying them.
     public Reconciliation reconcile(String email,Long id,String ip) {

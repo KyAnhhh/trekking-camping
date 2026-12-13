@@ -1,14 +1,21 @@
 package com.trekkingcamping.backend.module.notification;
+import com.trekkingcamping.backend.config.RealtimeBroadcastInterceptor;
+import com.trekkingcamping.backend.module.booking.websocket.BookingWebSocketHandler;
 import com.trekkingcamping.backend.module.notification.entity.Notification;
 import com.trekkingcamping.backend.module.notification.repository.NotificationRepository;
 import com.trekkingcamping.backend.module.notification.service.*;
 import com.trekkingcamping.backend.module.auth.service.PasswordResetMailer;
+import com.trekkingcamping.backend.module.user.entity.Role;
 import com.trekkingcamping.backend.module.user.entity.User;
 import com.trekkingcamping.backend.module.user.repository.UserRepository;
 import com.trekkingcamping.backend.module.booking.entity.Booking;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.time.Instant;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -48,4 +55,41 @@ class NotificationTest {
         n.getUser().setIsActive(false);worker.sendNext();assertEquals("SKIPPED",n.getEmailStatus());verify(mailer,times(1)).sendNotification(any(),any(),any(),any());
     }
     @Test void emptyQueueDoesNotSend() {assertFalse(new NotificationDelivery(repository,mailer).sendNext());verifyNoInteractions(mailer);}
+
+    @Test void emitBroadcastsNotificationAfterTransactionCommitWithRecipientMetadata() {
+        var ws = mock(BookingWebSocketHandler.class);
+        ReflectionTestUtils.setField(service, "webSocketHandler", ws);
+        var role = new Role(); role.setName("ROLE_GUIDE");
+        var u = owner(); u.setRole(role);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.emit(u, "assignment:10:v1", "Cập nhật phân công", "Bạn có lịch mới", "/guide-workspace");
+            verifyNoInteractions(ws);
+            TransactionSynchronizationManager.getSynchronizations().forEach(sync -> sync.afterCommit());
+            verify(ws).broadcast(eq("NOTIFICATION_CREATED"), argThat(map -> {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> payload = (Map<String, Object>) map;
+                return "owner@example.test".equals(payload.get("recipientEmail"))
+                        && "ROLE_GUIDE".equals(payload.get("recipientRole"))
+                        && "/guide-workspace".equals(payload.get("link"));
+            }));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            ReflectionTestUtils.setField(service, "webSocketHandler", null);
+        }
+    }
+
+    @Test void scheduleGuidesMutationBroadcastsGuideUpdatedInsteadOfGenericAdmin() {
+        var ws = mock(BookingWebSocketHandler.class);
+        var interceptor = new RealtimeBroadcastInterceptor(ws);
+        var req = new MockHttpServletRequest("PUT", "/api/admin/schedules/42/guides");
+        var res = new MockHttpServletResponse();
+        res.setStatus(200);
+        interceptor.afterCompletion(req, res, new Object(), null);
+        verify(ws).broadcast(eq("GUIDE_UPDATED"), argThat(map -> {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> payload = (Map<String, Object>) map;
+            return "/api/admin/schedules/42/guides".equals(payload.get("path"));
+        }));
+    }
 }

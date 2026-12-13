@@ -11,6 +11,7 @@ export default function BookingChanges({ booking, admin, onSaved }) {
   const load = useCallback(async () => (await api.get(prefix)).data.data, [prefix]);
   const { data, loading, error, reload } = useResource(load);
   const [type, setType] = useState('CANCEL'), [target, setTarget] = useState(''), [reason, setReason] = useState('');
+  const [refundBank, setRefundBank] = useState({ refundBankName: '', refundAccountNumber: '', refundAccountName: '' });
   const [busy, setBusy] = useState(false), [failure, setFailure] = useState(''), [notes, setNotes] = useState({});
   const active = ['PENDING', 'CONFIRMED'].includes(booking.status) && booking.departureDate > todayInVietnam();
   const optionsLoad = useCallback(async () => {
@@ -43,8 +44,15 @@ export default function BookingChanges({ booking, admin, onSaved }) {
           <div className="booking-change-actions">{['REJECTED', 'APPROVED'].map(decision => <button className={'btn' + (decision === 'REJECTED' ? ' btn-outline' : '')} key={decision} disabled={busy || !notes[row.id]?.trim() || (decision === 'APPROVED' && !active)} onClick={() => execute(() => api.put(`${prefix}/${row.id}`, { decision, note: notes[row.id] }))}>{decision === 'APPROVED' ? 'Duyệt yêu cầu' : 'Từ chối'}</button>)}</div>
         </div>}
       </article>)}
-      {!admin && active && !data?.some(row => row.status === 'PENDING') && <form onSubmit={e => { e.preventDefault(); execute(() => api.post(prefix, { type, reason, targetScheduleId: type === 'RESCHEDULE' ? Number(target) : null, expectedAmount: type === 'RESCHEDULE' ? options.data?.amount : null })); }}>
+      {!admin && active && !data?.some(row => row.status === 'PENDING') && <form onSubmit={e => { e.preventDefault(); execute(() => api.post(prefix, { type, reason, targetScheduleId: type === 'RESCHEDULE' ? Number(target) : null, expectedAmount: type === 'RESCHEDULE' ? options.data?.amount : null, ...(type === 'CANCEL' && booking.status === 'CONFIRMED' ? { refundBankName: refundBank.refundBankName.trim(), refundAccountNumber: refundBank.refundAccountNumber.trim(), refundAccountName: refundBank.refundAccountName.trim().toUpperCase() } : {}) })); }}>
         <label>Loại yêu cầu<select value={type} disabled={busy} onChange={e => { setType(e.target.value); setTarget(''); }}><option value="CANCEL">Hủy đơn</option><option value="RESCHEDULE">Đổi lịch cùng tour</option></select></label>
+        {type === 'CANCEL' && booking.status === 'CONFIRMED' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.6rem', padding: '0.75rem', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.06)', border: '1px solid var(--line)' }}>
+            <label>Ngân hàng nhận hoàn tiền *<input required maxLength={120} placeholder="VD: Vietcombank" value={refundBank.refundBankName} disabled={busy} onChange={e => setRefundBank(old => ({ ...old, refundBankName: e.target.value }))} /></label>
+            <label>Số tài khoản *<input required maxLength={60} placeholder="VD: 0123456789" value={refundBank.refundAccountNumber} disabled={busy} onChange={e => setRefundBank(old => ({ ...old, refundAccountNumber: e.target.value }))} /></label>
+            <label>Tên chủ tài khoản *<input required maxLength={150} placeholder="VD: NGUYEN VAN A" value={refundBank.refundAccountName} disabled={busy} onChange={e => setRefundBank(old => ({ ...old, refundAccountName: e.target.value }))} /></label>
+          </div>
+        )}
         {type === 'RESCHEDULE' && <>
           {options.loading ? <p>Đang tải lịch…</p> : options.error ? <p role="alert">{options.error} <button type="button" onClick={options.reload}>Thử lại</button></p> : <label>Lịch muốn đổi<select required value={target} disabled={busy} onChange={e => setTarget(e.target.value)}><option value="">Chọn lịch</option>{options.data?.schedules.map(s => <option key={s.id} value={s.id}>{dateLabel(s.departureDate)} – {dateLabel(s.returnDate)} · {s.availableSlots} chỗ</option>)}</select></label>}
           {!options.loading && !options.error && !options.data?.schedules.length && <p>Chưa có lịch khác đủ chỗ.</p>}

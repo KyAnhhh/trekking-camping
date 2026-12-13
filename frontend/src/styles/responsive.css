@@ -1,7 +1,22 @@
-@media (min-width: 1600px) {
+@media (min-width: 1500px) {
+  .container {
+    width: min(1680px, calc(100% - 96px));
+  }
   .hero {
-    max-width: 1560px;
+    max-width: 1760px;
     margin-inline: auto;
+  }
+}
+@media (min-width: 1920px) {
+  .container {
+    width: min(1880px, calc(100% - 120px));
+  }
+  .hero {
+    max-width: 1920px;
+    margin-inline: auto;
+  }
+  .admin-content {
+    padding: 40px 56px;
   }
 }
 @media (max-width: 1200px) {

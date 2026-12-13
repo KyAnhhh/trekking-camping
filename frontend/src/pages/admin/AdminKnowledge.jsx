@@ -8,7 +8,9 @@ import Modal from '../../components/common/Modal';
 import { errorMessage } from '../../utils/tour';
 const loadFiles = async () => (await adminService.getFiles()).data.data;
 export default function AdminKnowledge() {
-  const { data: files, loading, error: loadError, reload } = useResource(loadFiles);
+  const { data: files, loading, error: loadError, reload } = useResource(loadFiles, {
+    realtimeEvents: ['KNOWLEDGE_', 'TOUR_', 'ADMIN_DATA_UPDATED'],
+  });
   const [file, setFile] = useState(null),
     [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false),
@@ -91,13 +93,15 @@ export default function AdminKnowledge() {
           {success}
         </div>
       )}
-      <section className="panel">
-        <h2>Dữ liệu tour cho trợ lý</h2>
-        <p className="muted">Sau khi nhập hoặc thay đổi tour, đồng bộ để cập nhật mô tả, lịch trình và trang bị. Chỉ tour đang hoạt động được nạp; tài liệu tour cũ được thay thế.</p>
-        <button className="btn btn-outline" disabled={busy} onClick={syncTours}>
-          {busy ? 'Đang xử lý...' : 'Đồng bộ tour cho AI'}
-        </button>
-        <p className="small muted">Danh sách bên dưới chỉ liệt kê file TXT đã upload. Giá và lịch còn chỗ được trợ lý đọc trực tiếp từ hệ thống.</p>
+      <section className="panel" style={{ marginBottom: '1.25rem', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.75rem' }}>
+        <h2 style={{ margin: 0 }}>Dữ liệu tour cho trợ lý</h2>
+        <p className="muted" style={{ margin: 0 }}>Sau khi nhập hoặc thay đổi tour, đồng bộ để cập nhật mô tả, lịch trình và trang bị. Chỉ tour đang hoạt động được nạp; tài liệu tour cũ được thay thế.</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-small" disabled={busy} onClick={syncTours}>
+            {busy ? 'Đang xử lý...' : 'Đồng bộ tour cho AI'}
+          </button>
+          <p className="small muted" style={{ margin: 0 }}>Danh sách bên dưới chỉ liệt kê file TXT đã upload. Giá và lịch còn chỗ được trợ lý đọc trực tiếp từ hệ thống.</p>
+        </div>
       </section>
       <div className="knowledge-layout">
         <section className="panel">

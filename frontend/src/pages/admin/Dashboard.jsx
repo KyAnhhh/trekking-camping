@@ -10,7 +10,9 @@ import DashboardCharts from '../../components/admin/DashboardCharts';
 const load = async () => (await operationsService.overview()).data.data;
 
 export default function Dashboard() {
-  const { data, loading, error, reload } = useResource(load);
+  const { data, loading, error, reload } = useResource(load, {
+    realtimeEvents: ['BOOKING_', 'PAYMENT_', 'GEAR_', 'REVIEW_', 'GUIDE_', 'TOUR_', 'ADMIN_DATA_UPDATED'],
+  });
   const { subscribe } = useBookingSocket();
 
   useEffect(() => {
@@ -29,7 +31,7 @@ export default function Dashboard() {
     return unsubscribe;
   }, [reload, subscribe]);
   return <>
-    <header className="admin-page-heading"><div><p className="eyebrow">ĐIỀU HÀNH CHUYẾN ĐI</p><h1>Tổng quan nghiệp vụ.</h1><p className="muted">Ưu tiên các đơn và giao dịch cần xử lý.</p></div><button className="btn btn-outline" onClick={reload} disabled={loading}>Tải lại</button></header>
+    <header className="admin-page-heading"><div><p className="eyebrow">ĐIỀU HÀNH CHUYẾN ĐI</p><h1>Tổng quan nghiệp vụ.</h1><p className="muted">Ưu tiên các đơn và giao dịch cần xử lý.</p></div></header>
     {loading ? <LoadingSpinner /> : error ? <EmptyState error title="Chưa tải được tổng quan" description={error} onRetry={reload} /> : data && <>
       <div className="stats-grid">{[
         ['Booking chờ duyệt tham gia', data.awaitingReview, '/admin/bookings?queue=REVIEW_REQUIRED'],

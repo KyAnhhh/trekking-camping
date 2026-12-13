@@ -10,6 +10,7 @@ public class BookingRequestDto {
     private String emergencyContactName;
     private String emergencyContactPhone;
     private String specialRequirements;
+    private String voucherCode;
 
     // Default Constructor (Rất quan trọng để Jackson deserialize JSON từ Frontend)
     public BookingRequestDto() {
@@ -101,5 +102,13 @@ public class BookingRequestDto {
 
     public void setSpecialRequirements(String specialRequirements) {
         this.specialRequirements = specialRequirements;
+    }
+
+    public String getVoucherCode() {
+        return voucherCode;
+    }
+
+    public void setVoucherCode(String voucherCode) {
+        this.voucherCode = voucherCode;
     }
 }

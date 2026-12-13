@@ -1,62 +1,654 @@
-.departures-page { padding-block: 2rem 3rem; min-height: 65vh; }
-.departure-filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; padding: 1.25rem; margin-block: 1.5rem; border: 1px solid var(--line); border-radius: 16px; background: #f5f7ef; }
-.departure-filters label { display: flex; flex-direction: column; gap: .4rem; font-size: .9rem; }
-.departure-filters input,.departure-filters select,.departure-toolbar input { min-width: 0; padding: .65rem; border: 1px solid #bbcabd; border-radius: 8px; background: white; color: #234333; font: inherit; }
-.departure-filters .departure-check { flex-direction: row; align-items: center; }
-.departure-check input { width: auto; }
-.departure-toolbar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; align-items: center; }
-.departure-toolbar button { margin-right: .5rem; }
-.departures-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin-top: 1.25rem; }
-.departure-card { padding: 1.5rem; border: 1px solid var(--line); border-radius: 16px; background: white; height: 100%; overflow-wrap: anywhere; }
-.departure-card h2 { font-size: 1.2rem; margin-block: .5rem; }
-.departure-demo { font-size: .8rem; color: #744813; background: #fff1d2; padding: .5rem; border-radius: 6px; }
-.departure-open { color: #27633c; font-weight: 600; }
-.departure-actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }
-.departure-actions .compare-toggle { margin: 0; }
-.departure-calendar-scroll { overflow-x: auto; margin-block: 1rem; border: 1px solid var(--line); border-radius: 12px; }
-.departure-calendar { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); min-width: 770px; }
-.departure-weekday { text-align: center; padding: .75rem; background: #edf3e5; }
-.departure-day { min-height: 110px; padding: .5rem; border-right: 1px solid var(--line); border-top: 1px solid var(--line); }
-.departure-day a { display: block; margin-top: .4rem; padding: .4rem; background: #eaf1e4; border-radius: 5px; font-size: .75rem; overflow-wrap: anywhere; }
-.departure-day small { display: block; margin-top: .25rem; }
-[id^="departure-"] { scroll-margin-top: 110px; }
-@media(max-width:700px) { .departure-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } .departures-grid { grid-template-columns: minmax(0,1fr); } }
-@media(max-width:400px) { .departure-filters { grid-template-columns: minmax(0,1fr); } }
+.departures-page {
+  padding-block: clamp(28px, 3vw, 44px) 56px;
+  min-height: 65vh;
+}
 
-/* Dark mode for Departures */
-[data-theme="dark"] .departure-filters {
-  background: #14241b;
-  border-color: #22372c;
-  color: #e6f0eb;
+/* Hero Banner */
+.departures-hero-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(20px, 3.5vw, 48px);
+  align-items: center;
+  margin-bottom: 24px;
 }
-[data-theme="dark"] .departure-filters input,
-[data-theme="dark"] .departure-filters select,
-[data-theme="dark"] .departure-toolbar input {
-  background: #101c15;
-  color: #e6f0eb;
-  border-color: #22372c;
+
+.departures-hero-copy h1 {
+  font-size: clamp(2.1rem, 3.8vw, 3.4rem);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  margin-bottom: 0;
 }
-[data-theme="dark"] .departure-card {
-  background: #14241b;
-  border-color: #22372c;
-  color: #e6f0eb;
+
+.departures-hero-aside {
+  background: var(--bg-elevated, #f8faf6);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
-[data-theme="dark"] .departure-card h2 a {
+
+.departures-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.departures-stat-box {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.departures-stat-box strong {
+  display: block;
+  font-family: 'Manrope', sans-serif;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--forest);
+  line-height: 1.2;
+}
+
+.departures-stat-box span {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.departures-quick-months {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.departures-month-chip {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-card, #ffffff);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: all 0.18s ease;
+}
+
+.departures-month-chip:hover,
+.departures-month-chip.is-active {
+  background: var(--forest);
+  border-color: var(--forest);
   color: #ffffff;
 }
-[data-theme="dark"] .departure-open {
-  color: #b6db6c;
+
+.departures-explore-link {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--forest);
 }
-[data-theme="dark"] .departure-weekday {
-  background: #1a2d23;
-  color: #e6f0eb;
+
+.departures-explore-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
+
+/* Filter Card */
+.departure-filter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  border-radius: 18px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(15, 29, 22, 0.05);
+}
+
+.departure-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.departure-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  min-width: 0;
+}
+
+.departure-field > span {
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.departure-field input,
+.departure-field select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-input, #ffffff);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.87rem;
+}
+
+.departure-input-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.departure-input-icon svg {
+  position: absolute;
+  left: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.departure-input-icon input {
+  padding-left: 34px;
+}
+
+.departure-filter-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.departure-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.departure-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--forest);
+}
+
+.departure-filter-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Toolbar */
+.departure-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.departure-view-switch {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg-elevated, #f3f6f0);
+  border: 1px solid var(--line);
+  gap: 4px;
+}
+
+.departure-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: all 0.18s ease;
+}
+
+.departure-view-btn.is-active {
+  background: var(--bg-card, #ffffff);
+  color: var(--forest);
+  box-shadow: 0 2px 8px rgba(22, 61, 44, 0.08);
+}
+
+.departure-toolbar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.departure-result-pill {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.departure-month-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-card, #ffffff);
+}
+
+.departure-month-picker .icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+}
+
+.departure-month-picker input {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 0 4px;
+}
+
+/* Departure Cards Grid */
+.departures-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.departure-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg-card, #ffffff);
+  height: 100%;
+  overflow-wrap: anywhere;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.departure-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+  border-color: var(--sage);
+}
+
+.departure-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.departure-date-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--mist);
+  color: var(--forest);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.departure-status-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.departure-status-pill.is-open {
+  background: #e6f4ea;
+  color: #166534;
+}
+
+.departure-status-pill.is-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.departure-status-pill.is-closed {
+  background: var(--mist);
+  color: var(--muted);
+}
+
+.departure-card-title {
+  margin: 0;
+  font-size: 1.22rem;
+  line-height: 1.35;
+}
+
+.departure-card-title a:hover {
+  color: var(--forest);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.departure-demo {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #92400e;
+  background: #fef3c7;
+  padding: 5px 10px;
+  border-radius: 8px;
+  align-self: flex-start;
+}
+
+.departure-meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.departure-meta-chips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.departure-card-footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.departure-price-box small {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.departure-price-box strong {
+  font-family: 'Manrope', sans-serif;
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: var(--forest);
+}
+
+.departure-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.departure-actions .compare-toggle {
+  margin: 0;
+  padding: 0.42rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+/* Monthly Calendar */
+.departure-calendar-scroll {
+  overflow-x: auto;
+  margin-bottom: 28px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg-card, #ffffff);
+}
+
+.departure-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 820px;
+}
+
+.departure-weekday {
+  text-align: center;
+  padding: 11px 8px;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: var(--mist);
+  color: var(--forest);
+  border-bottom: 1px solid var(--line);
+}
+
+.departure-day {
+  min-height: 116px;
+  padding: 8px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-card, #ffffff);
+}
+
+.departure-day.is-empty {
+  background: var(--bg-elevated, #fafcf9);
+}
+
+.departure-day.is-today {
+  background: #f2f8f4;
+}
+
+.departure-day-num {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.departure-day-num strong {
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.departure-day.is-today .departure-day-num strong {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--forest);
+  color: #ffffff;
+}
+
+.departure-day-count {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--mist);
+  color: var(--forest);
+}
+
+.departure-cal-chip {
+  display: block;
+  margin-top: 5px;
+  padding: 6px 7px;
+  border-radius: 7px;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  border-left: 3px solid var(--forest);
+  background: #edf5ef;
+  color: var(--ink);
+  transition: transform 0.15s ease;
+}
+
+.departure-cal-chip:hover {
+  transform: translateY(-1px);
+}
+
+.departure-cal-chip.is-closed {
+  border-left-color: var(--muted);
+  background: var(--mist);
+  color: var(--muted);
+}
+
+.departure-cal-chip span {
+  display: block;
+  font-weight: 600;
+}
+
+.departure-cal-chip small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.68rem;
+  opacity: 0.85;
+}
+
+.departures-calendar-list {
+  margin-top: 28px;
+}
+
+.departures-subhead {
+  font-size: 1.25rem;
+  margin-bottom: 16px;
+}
+
+[id^="departure-"] {
+  scroll-margin-top: 110px;
+}
+
+/* Dark Mode Overrides */
+[data-theme="dark"] .departures-stat-box strong,
+[data-theme="dark"] .departures-explore-link,
+[data-theme="dark"] .departure-date-badge,
+[data-theme="dark"] .departure-price-box strong,
+[data-theme="dark"] .departure-weekday,
+[data-theme="dark"] .departure-view-btn.is-active,
+[data-theme="dark"] .departure-day-count {
+  color: var(--lime);
+}
+
+[data-theme="dark"] .departures-hero-aside,
+[data-theme="dark"] .departure-filter-card,
+[data-theme="dark"] .departure-card,
+[data-theme="dark"] .departure-calendar-scroll,
 [data-theme="dark"] .departure-day {
   background: #14241b;
   border-color: #22372c;
-  color: #e6f0eb;
+  color: var(--ink);
 }
-[data-theme="dark"] .departure-day a {
+
+[data-theme="dark"] .departures-stat-box,
+[data-theme="dark"] .departures-month-chip:not(.is-active),
+[data-theme="dark"] .departure-field input,
+[data-theme="dark"] .departure-field select,
+[data-theme="dark"] .departure-view-switch,
+[data-theme="dark"] .departure-month-picker,
+[data-theme="dark"] .departure-day.is-empty {
+  background: #101c15;
+  border-color: #22372c;
+  color: var(--ink);
+}
+
+[data-theme="dark"] .departure-view-btn.is-active {
   background: #1a2d23;
-  color: #b6db6c;
+}
+
+[data-theme="dark"] .departure-date-badge,
+[data-theme="dark"] .departure-weekday,
+[data-theme="dark"] .departure-day-count {
+  background: #1a2d23;
+}
+
+[data-theme="dark"] .departure-status-pill.is-open {
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+}
+
+[data-theme="dark"] .departure-status-pill.is-warn,
+[data-theme="dark"] .departure-demo {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+
+[data-theme="dark"] .departure-day.is-today {
+  background: #182b20;
+}
+
+[data-theme="dark"] .departure-cal-chip {
+  background: #1a2d23;
+  border-left-color: var(--lime);
+  color: var(--ink);
+}
+
+[data-theme="dark"] .departure-cal-chip.is-closed {
+  background: #111d16;
+  border-left-color: #4b5e53;
+  color: var(--muted);
+}
+
+[data-theme="dark"] .departures-page .btn-outline {
+  background: #101c15;
+  border-color: #2b4737;
+  color: var(--ink);
+}
+
+[data-theme="dark"] .departures-page .btn-outline:hover:not(:disabled) {
+  background: #1a2d23;
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+[data-theme="dark"] .departure-card-title a:hover {
+  color: var(--lime);
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .departures-hero-banner {
+    grid-template-columns: 1fr;
+  }
+  .departure-filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .departure-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .departures-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .departure-filter-grid {
+    grid-template-columns: 1fr;
+  }
 }

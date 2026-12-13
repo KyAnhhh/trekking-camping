@@ -39,7 +39,9 @@ export default function AdminTourDetail() {
   const loader = useCallback(async () => {
     return (await tourApi.adminDetail(slug)).data.data;
   }, [slug]);
-  const { data, loading, error: loadError, reload } = useResource(loader);
+  const { data, loading, error: loadError, reload } = useResource(loader, {
+    realtimeEvents: ['TOUR_', 'BOOKING_', 'GUIDE_', 'SLOTS_UPDATED', 'ADMIN_DATA_UPDATED'],
+  });
   function update(event) {
     const { name, value, type, checked } = event.target;
     setForms((current) => ({

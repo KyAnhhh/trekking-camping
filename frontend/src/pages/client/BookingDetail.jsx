@@ -2,13 +2,16 @@ import { useCallback, useState, useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
+  ArrowUpRight,
   Award,
+  Backpack,
   CalendarDays,
   CreditCard,
   RefreshCw,
   Ticket,
   Users,
 } from "lucide-react";
+import "./booking-detail.css";
 import { bookingService } from "../../api/bookingService";
 import { paymentService } from "../../api/paymentService";
 import { participationService } from "../../api/participationService";
@@ -44,6 +47,7 @@ export const paymentStatuses = {
   FAILED: "Thanh toán không thành công",
   EXPIRED: "Phiên thanh toán đã hết hạn",
   REFUND_REQUIRED: "Cần xử lý hoàn tiền",
+  REFUNDED: "Đã hoàn tiền",
 };
 
 export default function BookingDetail({ admin = false }) {
@@ -121,7 +125,7 @@ export default function BookingDetail({ admin = false }) {
       }
     });
   return (
-    <div className={admin ? "" : "container page-space"}>
+    <div className={admin ? "booking-detail-page" : "container page-space booking-detail-page"}>
       <Link
         className="back-link"
         to={admin ? "/admin/bookings" : "/my-bookings"}
@@ -129,12 +133,12 @@ export default function BookingDetail({ admin = false }) {
         <ArrowLeft size={16} /> Danh sách đặt tour
       </Link>
       {actionError && (
-        <div className="notice notice-error" role="alert">
+        <div className="notice notice-error" role="alert" style={{ marginTop: "12px" }}>
           {actionError}
         </div>
       )}
       {notice && (
-        <div className="notice notice-success" role="status">
+        <div className="notice notice-success" role="status" style={{ marginTop: "12px" }}>
           {notice}
         </div>
       )}
@@ -149,107 +153,160 @@ export default function BookingDetail({ admin = false }) {
         />
       ) : (
         <>
-          <header className="page-heading">
-            <p className="eyebrow">ĐƠN ĐẶT TOUR · {data.booking.bookingCode}</p>
-            <h1>{data.booking.tourTitle}</h1>
-            <span
-              className={
-                "status-badge status-" + data.booking.status.toLowerCase()
-              }
-            >
-              {statuses[data.booking.status] || data.booking.status}
-            </span>
-          </header>
-          <ParticipationPanel
-            bookingId={id}
-            admin={admin}
-            bookingStatus={data.booking.status}
-            onSaved={reload}
-          />
-          <PassengerPanel bookingId={id} admin={admin} />
-          <BookingChanges booking={data.booking} admin={admin} onSaved={reload} />
-          {!admin && <TripPreparation bookingId={id} />}
-          <div className="booking-layout">
-            <section className="panel booking-form">
-              <h2>Thông tin chuyến đi</h2>
-              <div className="detail-meta">
-                <span>
-                  <CalendarDays size={18} />
-                  {dateLabel(data.booking.departureDate)} –{" "}
-                  {dateLabel(data.booking.returnDate)}
-                </span>
-                <span>
-                  <Users size={18} />
-                  {data.booking.numberOfPax} người
-                </span>
-              </div>
-              <BookingGuideTeam bookingId={id} admin={admin} />
-              <h3>Người liên hệ</h3>
-              <p>{data.contactName}</p>
-              <p>{data.contactEmail}</p>
-              <p>{data.contactPhone}</p>
-              <Link
-                className="text-link"
-                to={"/tours/" + data.booking.tourSlug}
-              >
-                Xem lịch trình tour →
+          <header className="bd-hero-card">
+            <div className="bd-hero-top">
+              <span className="bd-code-pill">Mã đơn · {data.booking.bookingCode}</span>
+              <span className={"status-badge status-" + data.booking.status.toLowerCase()}>
+                {statuses[data.booking.status] || data.booking.status}
+              </span>
+            </div>
+
+            <div className="bd-hero-title-row">
+              <h1>{data.booking.tourTitle}</h1>
+              <Link className="btn btn-outline btn-small" to={"/tours/" + data.booking.tourSlug}>
+                Xem lịch trình tour <ArrowUpRight size={15} />
               </Link>
-              <h3>Lịch sử thanh toán</h3>
-              {!data.payments.length && (
-                <p className="muted">Chưa có giao dịch thanh toán.</p>
-              )}
-              {data.payments.map((payment) => (
-                <article className="payment-row" key={payment.id}>
-                  <div>
-                    <strong>
-                      {paymentStatuses[payment.status] || payment.status}
-                    </strong>
-                    <p className="small muted payment-reference">
-                      {payment.transactionCode}
-                    </p>
-                    <span>
-                      {money(payment.amount)} ·{" "}
-                      {payment.paymentMethod?.includes("VNPAY")
-                        ? "Cổng thanh toán VNPAY"
-                        : payment.paymentMethod}
-                    </span>
-                    {payment.status === "REFUND_REQUIRED" && (
-                      <p className="notice">
-                        Đã ghi nhận tiền nhưng đơn chưa thể được xác nhận. Vui
-                        lòng liên hệ quản trị viên để xử lý hoàn tiền.
-                      </p>
-                    )}
+            </div>
+
+            <div className="bd-hero-meta">
+              <div className="bd-meta-item">
+                <span className="bd-meta-icon"><CalendarDays size={18} /></span>
+                <div>
+                  <span>Lịch trình khởi hành</span>
+                  <strong>
+                    {dateLabel(data.booking.departureDate)} – {dateLabel(data.booking.returnDate)}
+                  </strong>
+                </div>
+              </div>
+              <div className="bd-meta-item">
+                <span className="bd-meta-icon"><Users size={18} /></span>
+                <div>
+                  <span>Số lượng thành viên</span>
+                  <strong>{data.booking.numberOfPax} người</strong>
+                </div>
+              </div>
+              <div className="bd-meta-item">
+                <span className="bd-meta-icon"><CreditCard size={18} /></span>
+                <div>
+                  <span>Tổng giá trị đơn</span>
+                  <strong>{money(data.booking.totalAmount)}</strong>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <div className="bd-layout">
+            <div className="bd-main-col">
+              <section className="panel">
+                <h2 style={{ marginTop: 0 }}>Thông tin chuyến đi & Người liên hệ</h2>
+                <div className="bd-info-split">
+                  <div className="bd-contact-box">
+                    <h3>Người đại diện đặt chỗ</h3>
+                    <p><strong>{data.contactName}</strong></p>
+                    <p className="muted">{data.contactEmail}</p>
+                    <p>{data.contactPhone}</p>
                   </div>
-                  {payment.status === "PENDING" && (
-                    <button
-                      className="btn btn-outline btn-small"
-                      disabled={busy}
-                      onClick={() =>
-                        action(async () => {
-                          const result = (
-                            await paymentService.refresh(
-                              payment.transactionCode,
-                            )
-                          ).data.data;
-                          setNotice(
-                            (result.status === "PENDING" &&
-                            payment.paymentMethod === "VNPAY_SANDBOX"
-                              ? "VNPAY chưa có kết quả cuối cùng. Vui lòng kiểm tra lại sau; hệ thống chưa tạo thêm thanh toán."
-                              : paymentStatuses[result.status]) ||
-                              "Đã kiểm tra giao dịch.",
-                          );
-                        })
-                      }
-                    >
-                      <RefreshCw size={16} /> Kiểm tra với cổng thanh toán
-                    </button>
-                  )}
-                </article>
-              ))}
-            </section>
-            <aside className="panel payment-summary">
-              <p className="eyebrow">TỔNG THANH TOÁN</p>
-              <h2>{money(data.booking.totalAmount)}</h2>
+                  <div className="bd-contact-box">
+                    <BookingGuideTeam bookingId={id} admin={admin} />
+                  </div>
+                </div>
+              </section>
+
+              <ParticipationPanel
+                bookingId={id}
+                admin={admin}
+                bookingStatus={data.booking.status}
+                onSaved={reload}
+              />
+
+              <PassengerPanel bookingId={id} admin={admin} />
+
+              <BookingChanges booking={data.booking} admin={admin} onSaved={reload} />
+
+              {!admin && <TripPreparation bookingId={id} />}
+
+              <section className="panel">
+                <h2 style={{ marginTop: 0 }}>Lịch sử thanh toán</h2>
+                {!data.payments.length && (
+                  <p className="muted">Chưa có giao dịch thanh toán.</p>
+                )}
+                {data.payments.map((payment) => (
+                  <article className="payment-row" key={payment.id}>
+                    <div>
+                      <strong>
+                        {paymentStatuses[payment.status] || payment.status}
+                      </strong>
+                      <p className="small muted payment-reference">
+                        {payment.transactionCode}
+                      </p>
+                      <span>
+                        {money(payment.amount)} ·{" "}
+                        {payment.paymentMethod?.includes("VNPAY")
+                          ? "Cổng thanh toán VNPAY"
+                          : payment.paymentMethod}
+                      </span>
+                      {payment.status === "REFUND_REQUIRED" && (
+                        <div className="notice" style={{ marginTop: "8px" }}>
+                          <strong>⏳ Chờ Admin hoàn tiền {payment.refundAmount != null ? money(payment.refundAmount) : ""}</strong>
+                          {payment.refundAccountNumber && (
+                            <div className="small" style={{ marginTop: "4px" }}>
+                              TK nhận: <strong>{payment.refundBankName}</strong> · <code>{payment.refundAccountNumber}</code> ({payment.refundAccountName})
+                            </div>
+                          )}
+                          {payment.refundNote && <div className="small muted">{payment.refundNote}</div>}
+                        </div>
+                      )}
+                      {payment.status === "REFUNDED" && (
+                        <div className="notice" style={{ marginTop: "8px", background: "#f0fdf4", borderColor: "#86efac", color: "#166534" }}>
+                          <strong>✓ Đã hoàn tiền {money(payment.refundAmount ?? payment.amount)}</strong>
+                          {payment.refundAccountNumber && (
+                            <div className="small" style={{ marginTop: "4px" }}>
+                              Về TK: <strong>{payment.refundBankName}</strong> · <code>{payment.refundAccountNumber}</code> ({payment.refundAccountName})
+                            </div>
+                          )}
+                          {payment.refundReferenceCode && (
+                            <div className="small">Mã giao dịch hoàn tiền: <strong>{payment.refundReferenceCode}</strong></div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    {payment.status === "PENDING" && (
+                      <button
+                        className="btn btn-outline btn-small"
+                        disabled={busy}
+                        onClick={() =>
+                          action(async () => {
+                            const result = (
+                              await paymentService.refresh(
+                                payment.transactionCode,
+                              )
+                            ).data.data;
+                            setNotice(
+                              (result.status === "PENDING" &&
+                              payment.paymentMethod === "VNPAY_SANDBOX"
+                                ? "VNPAY chưa có kết quả cuối cùng. Vui lòng kiểm tra lại sau; hệ thống chưa tạo thêm thanh toán."
+                                : paymentStatuses[result.status]) ||
+                                "Đã kiểm tra giao dịch.",
+                            );
+                          })
+                        }
+                      >
+                        <RefreshCw size={16} /> Kiểm tra với cổng thanh toán
+                      </button>
+                    )}
+                  </article>
+                ))}
+              </section>
+
+              {!admin && <BookingReview bookingId={id} />}
+            </div>
+
+            <aside className="bd-sidebar">
+              <div className="bd-summary-card">
+                <div className="bd-summary-price">
+                  <span>Tổng thanh toán</span>
+                  <h2>{money(data.booking.totalAmount)}</h2>
+                </div>
               {/* Status Banner for Client */}
               {!admin && data.booking.status === "PENDING" && (
                 <div style={{ margin: "10px 0" }}>
@@ -286,6 +343,13 @@ export default function BookingDetail({ admin = false }) {
                       <strong>✓ Đã duyệt điều kiện tham gia</strong>
                       <p style={{ margin: "4px 0", fontSize: "0.85rem" }}>
                         Cổng thanh toán VNPAY đã sẵn sàng cho khách. Khi khách thanh toán thành công, đơn sẽ tự động chuyển sang CONFIRMED.
+                      </p>
+                    </div>
+                  ) : data.participationStatus === "UNSUPPORTED" ? (
+                    <div className="notice notice-error">
+                      <strong>✗ Đã từ chối / Chưa đáp ứng điều kiện</strong>
+                      <p style={{ margin: "4px 0", fontSize: "0.85rem" }}>
+                        Đơn đã được đánh dấu chưa thể đáp ứng nhu cầu hỗ trợ.
                       </p>
                     </div>
                   ) : (
@@ -374,10 +438,7 @@ export default function BookingDetail({ admin = false }) {
                   <Ticket size={18} /> Xem & In vé điện tử (PDF QR)
                 </button>
               )}
-              {(data.booking.status === "COMPLETED" ||
-                (data.booking.status === "CONFIRMED" &&
-                  data.booking.returnDate <= todayInVietnam()) ||
-                admin) && (
+              {data.booking.status === "COMPLETED" && (
                 <button
                   type="button"
                   className="btn btn-full"
@@ -428,15 +489,24 @@ export default function BookingDetail({ admin = false }) {
                   Hủy đơn đặt tour
                 </button>
               )}
+              {!admin && data.booking.status === "CONFIRMED" && (
+                <Link
+                  className="btn btn-outline btn-full"
+                  style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem" }}
+                  to={`/gear-rental?bookingId=${data.booking.id}`}
+                >
+                  <Backpack size={17} /> Thuê thêm đồ cho chuyến này
+                </Link>
+              )}
               {!data.canCancel && data.booking.status !== "CANCELLED" && (
                 <p className="small muted">
                   Đơn đã thanh toán, đang chờ đối soát hoặc đã đến ngày khởi
                   hành cần được hỗ trợ trước khi hủy.
                 </p>
               )}
+              </div>
             </aside>
           </div>
-          {!admin && <BookingReview bookingId={id} />}
         </>
       )}
       {cancelOpen && (

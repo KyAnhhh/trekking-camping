@@ -7,6 +7,7 @@ import { duration, formatDifficulty, money, tourImage, landscape } from '../../u
 import use3DTilt from '../../hooks/use3DTilt';
 import { useLanguage } from '../../context/LanguageContext';
 import { useChat } from '../../context/ChatContext';
+import { recordTourInterest } from '../../utils/tourInterest';
 
 export default function TourCard({ tour, aiMatch }) {
   const { language, t } = useLanguage();
@@ -20,11 +21,12 @@ export default function TourCard({ tour, aiMatch }) {
   const fallback = !tour.bannerUrl || failedImage === source;
 
   const handleMouseEnter = () => {
-    if (!setTourContext || !tour) return;
+    if (!tour) return;
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => {
-      setTourContext(tour, 'hover');
-    }, 500);
+      if (setTourContext) setTourContext(tour, 'hover');
+      recordTourInterest(tour);
+    }, 450);
   };
 
   const handleMouseLeave = () => {
@@ -40,6 +42,7 @@ export default function TourCard({ tour, aiMatch }) {
       ref={cardRef}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onClick={() => recordTourInterest(tour)}
     >
       <Link className="tour-image" to={'/tours/' + tour.slug} tabIndex={-1} aria-hidden="true">
         <img
@@ -58,22 +61,25 @@ export default function TourCard({ tour, aiMatch }) {
             className="image-badge ai-match-badge"
             title={(aiMatch.matchedReasons || []).join(' · ')}
           >
-            <Sparkles size={12} />
             {language === 'en'
-              ? `AI ${Math.round(aiMatch.relevanceScore * 100)}%`
-              : `AI ${Math.round(aiMatch.relevanceScore * 100)}%`}
+              ? `${Math.round(aiMatch.relevanceScore * 100)}% match`
+              : `${Math.round(aiMatch.relevanceScore * 100)}% tương thích`}
           </span>
         )}
         {fallback && <span className="image-credit">{t('common.photo_credit')}</span>}
         <div className="card-glare" aria-hidden="true" />
       </Link>
       <div className="tour-card-body">
-        <FavoriteButton tour={tour} />
-        <CompareButton tour={tour} />
-        <p className="eyebrow">
-          <MapPin size={13} />
-          {tour.location || (language === 'en' ? 'Location updating' : 'Địa điểm đang cập nhật')}
-        </p>
+        <div className="tour-card-meta-row">
+          <p className="tour-location-tag">
+            <MapPin size={13} aria-hidden="true" />
+            <span>{tour.location || (language === 'en' ? 'Location updating' : 'Địa điểm đang cập nhật')}</span>
+          </p>
+          <span className="tour-duration-pill">
+            <Clock3 size={13} aria-hidden="true" />
+            {duration(tour, language)}
+          </span>
+        </div>
         <h3>
           <Link to={'/tours/' + tour.slug}>{tour.title}</Link>
         </h3>
@@ -84,10 +90,10 @@ export default function TourCard({ tour, aiMatch }) {
               ? 'Discover itinerary details and prepare for your adventure.'
               : 'Khám phá lịch trình và chuẩn bị cho chuyến đi của bạn.')}
         </p>
-        <p className="tour-duration">
-          <Clock3 size={15} />
-          {duration(tour, language)}
-        </p>
+        <div className="tour-card-quick-actions">
+          <FavoriteButton tour={tour} />
+          <CompareButton tour={tour} />
+        </div>
         {aiMatch?.matchedReasons?.length > 0 && (
           <p className="tour-ai-reason">
             <Sparkles size={13} />

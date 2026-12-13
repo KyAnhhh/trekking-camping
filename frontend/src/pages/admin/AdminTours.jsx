@@ -27,7 +27,9 @@ const slugify = (text) =>
     .replace(/^-|-$/g, "");
 export default function AdminTours() {
   const [adventure, setAdventure] = useState({});
-  const { data: tours, loading, error, reload } = useResource(loadTours);
+  const { data: tours, loading, error, reload } = useResource(loadTours, {
+    realtimeEvents: ['TOUR_', 'BOOKING_', 'SLOTS_UPDATED', 'ADMIN_DATA_UPDATED'],
+  });
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false),

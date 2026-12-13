@@ -59,7 +59,9 @@ function UserAction({ action, onClose, onSaved }) {
 }
 
 export default function AdminUsers() {
-  const { data, loading, error, reload } = useResource(loadUsers);
+  const { data, loading, error, reload } = useResource(loadUsers, {
+    realtimeEvents: ['USER_', 'GUIDE_', 'ADMIN_DATA_UPDATED'],
+  });
   const [query, setQuery] = useState('');
   const [action, setAction] = useState(null);
   const [notice, setNotice] = useState('');

@@ -5,7 +5,9 @@ import com.trekkingcamping.backend.config.LocalEnvironment;
 import org.springframework.ai.autoconfigure.openai.OpenAiAutoConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
+@EnableScheduling
 @SpringBootApplication(exclude = {OpenAiAutoConfiguration.class}, scanBasePackages = "com.trekkingcamping.backend")
 public class BackendApplication {
 

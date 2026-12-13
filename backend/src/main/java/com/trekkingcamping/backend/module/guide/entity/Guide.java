@@ -30,6 +30,8 @@ public class Guide {
     
     @Column(nullable = false)
     private boolean active = true;
+    @Column(precision = 12, scale = 0)
+    private java.math.BigDecimal dailyRate;
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getCode() { return code; }
@@ -52,5 +54,7 @@ public class Guide {
     public void setEmail(String value) { this.email = value; }
     public boolean getActive() { return active; }
     public void setActive(boolean value) { this.active = value; }
+    public java.math.BigDecimal getDailyRate() { return dailyRate; }
+    public void setDailyRate(java.math.BigDecimal value) { this.dailyRate = value; }
 }
 

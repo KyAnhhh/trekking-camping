@@ -99,9 +99,9 @@ export default function ParticipationPanel({
           trước.
         </p>
       )}
-      <details>
-        <summary>Yêu cầu chuyến đi cần xác nhận</summary>
-        <p className="preserve-lines">{data.requirements}</p>
+      <details style={{ margin: "12px 0 16px" }}>
+        <summary style={{ cursor: "pointer", fontWeight: 600 }}>Yêu cầu chuyến đi cần xác nhận</summary>
+        <p className="preserve-lines" style={{ marginTop: "8px" }}>{data.requirements}</p>
       </details>
       {failure && (
         <p className="notice notice-error" role="alert">
@@ -113,31 +113,33 @@ export default function ParticipationPanel({
           {!data.declaration ? (
             <p>Chưa có khai báo hoặc đã xóa theo thời hạn lưu trữ.</p>
           ) : (
-            data.declaration.people.map((p, i) => (
-              <article className="health-person" key={i}>
-                <h3>
-                  Người {i + 1}: {p.name}
-                </h3>
-                <p>
-                  {p.support === "PRIVATE"
-                    ? "Muốn trao đổi riêng"
-                    : p.support === "SUPPORT"
-                      ? "Có nhu cầu hỗ trợ"
-                      : "Không khai báo nhu cầu hỗ trợ"}
-                </p>
-                <p className="preserve-lines">{p.notes}</p>
-                <p>
-                  Liên hệ khẩn cấp: {p.emergencyName} · {p.emergencyPhone}
-                </p>
-                <p className="small muted">
-                  Đã xác nhận quyền khai báo và đọc yêu cầu:{" "}
-                  {p.acknowledged ? "Có" : "Chưa"}
-                </p>
-              </article>
-            ))
+            <div style={{ display: "grid", gap: "12px", marginTop: "8px" }}>
+              {data.declaration.people.map((p, i) => (
+                <article className="health-person" key={i} style={{ margin: 0 }}>
+                  <h3>
+                    Người {i + 1}: {p.name}
+                  </h3>
+                  <p>
+                    {p.support === "PRIVATE"
+                      ? "Muốn trao đổi riêng"
+                      : p.support === "SUPPORT"
+                        ? "Có nhu cầu hỗ trợ"
+                        : "Không khai báo nhu cầu hỗ trợ"}
+                  </p>
+                  <p className="preserve-lines">{p.notes}</p>
+                  <p>
+                    Liên hệ khẩn cấp: {p.emergencyName} · {p.emergencyPhone}
+                  </p>
+                  <p className="small muted" style={{ marginBottom: 0 }}>
+                    Đã xác nhận quyền khai báo và đọc yêu cầu:{" "}
+                    {p.acknowledged ? "Có" : "Chưa"}
+                  </p>
+                </article>
+              ))}
+            </div>
           )}
-          {data.editable && data.declaration && (
-            <div className="payment-actions">
+          {data.editable && data.declaration && ["REVIEW_REQUIRED", "NEEDS_CONTACT"].includes(data.status) && (
+            <div className="payment-actions" style={{ marginTop: "16px" }}>
               {[
                 ["READY", "✓ Hoàn tất xem xét (Duyệt tham gia)"],
                 ["NEEDS_CONTACT", "Cần trao đổi"],
@@ -157,7 +159,7 @@ export default function ParticipationPanel({
         </>
       ) : (
         <>
-          {data.editable ? (
+          {data.editable && (!data.declaration || ["INCOMPLETE", "NEEDS_CONTACT"].includes(data.status)) ? (
             <form
               className="form-stack"
               onSubmit={(e) => {
@@ -262,6 +264,10 @@ export default function ParticipationPanel({
                 </button>
               </fieldset>
             </form>
+          ) : data.status === "REVIEW_REQUIRED" ? (
+            <p className="notice">
+              Bạn đã gửi khai báo người tham gia để xem xét. Vui lòng chờ người phụ trách duyệt trước khi thanh toán.
+            </p>
           ) : (
             <p>
               Đơn không còn mở chỉnh sửa khai báo. Nếu cần thay đổi hỗ trợ, hãy
@@ -269,30 +275,46 @@ export default function ParticipationPanel({
               tin đang dùng cho chuyến đã thanh toán.
             </p>
           )}
-          {!data.editable && data.declaration && (
-            <details>
-              <summary>Xem thông tin đã khai báo</summary>
-              {people.map((p, i) => (
-                <div key={i}>
-                  <h3>{p.name}</h3>
-                  <p>{p.notes || p.support}</p>
-                  <p>
-                    {p.emergencyName} · {p.emergencyPhone}
-                  </p>
-                </div>
-              ))}
-            </details>
+          {data.declaration && (
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                gap: "12px",
+                marginTop: "14px",
+                paddingTop: "12px",
+                borderTop: "1px solid var(--line-subtle)",
+              }}
+            >
+              {(!data.editable || !["INCOMPLETE", "NEEDS_CONTACT"].includes(data.status)) && (
+                <details style={{ flex: "1 1 260px", margin: 0 }}>
+                  <summary style={{ cursor: "pointer", fontWeight: 600 }}>Xem thông tin đã khai báo</summary>
+                  <div style={{ marginTop: "10px", display: "grid", gap: "8px" }}>
+                    {people.map((p, i) => (
+                      <div key={i} style={{ padding: "10px 12px", borderRadius: "10px", background: "var(--bg-elevated)" }}>
+                        <h3 style={{ margin: "0 0 4px", fontSize: "0.95rem" }}>{p.name}</h3>
+                        {(p.notes || p.support) && <p style={{ margin: "0 0 4px" }}>{p.notes || p.support}</p>}
+                        <p className="small muted" style={{ margin: 0 }}>
+                          {p.emergencyName} · {p.emergencyPhone}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+              {["CANCELLED", "COMPLETED"].includes(bookingStatus) && (
+                <button
+                  className="btn btn-outline btn-small"
+                  disabled={busy}
+                  onClick={() => setDecision("DELETE")}
+                >
+                  Xóa nội dung khai báo
+                </button>
+              )}
+            </div>
           )}
-          {data.declaration &&
-            ["CANCELLED", "COMPLETED"].includes(bookingStatus) && (
-              <button
-                className="btn btn-outline"
-                disabled={busy}
-                onClick={() => setDecision("DELETE")}
-              >
-                Xóa nội dung khai báo
-              </button>
-            )}
         </>
       )}
       {decision && (
@@ -304,45 +326,58 @@ export default function ParticipationPanel({
           }
           onClose={() => !busy && setDecision(null)}
         >
-          <p>
-            {decision === "DELETE"
-              ? "Nội dung sẽ bị xóa; nhật ký thao tác không chứa bệnh sử được giữ để kiểm tra truy cập."
-              : "Chỉ hoàn tất khi đã trao đổi và xử lý nhu cầu hỗ trợ. Thao tác này không thay thế xác nhận của chuyên gia y tế."}
-          </p>
-          {failure && (
-            <p role="alert" className="notice notice-error">
-              {failure}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+            <p style={{ margin: 0 }}>
+              {decision === "DELETE"
+                ? "Nội dung sẽ bị xóa; nhật ký thao tác không chứa bệnh sử được giữ để kiểm tra truy cập."
+                : "Chỉ hoàn tất khi đã trao đổi và xử lý nhu cầu hỗ trợ. Thao tác này không thay thế xác nhận của chuyên gia y tế."}
             </p>
-          )}
-          {decision !== "DELETE" && (
-            <label className="field">
-              Lý do / hướng dẫn tiếp theo cho khách
-              <textarea
-                rows="3"
-                maxLength={1000}
+            {failure && (
+              <p role="alert" className="notice notice-error" style={{ margin: 0 }}>
+                {failure}
+              </p>
+            )}
+            {decision !== "DELETE" && (
+              <label className="field" style={{ margin: 0 }}>
+                Lý do / hướng dẫn tiếp theo cho khách
+                <textarea
+                  rows="3"
+                  maxLength={1000}
+                  disabled={busy}
+                  value={reviewNote}
+                  onChange={(e) => setReviewNote(e.target.value)}
+                />
+              </label>
+            )}
+            <div className="payment-actions" style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem", marginTop: "0.25rem" }}>
+              <button
+                type="button"
+                className="btn btn-outline"
                 disabled={busy}
-                value={reviewNote}
-                onChange={(e) => setReviewNote(e.target.value)}
-              />
-            </label>
-          )}
-          <button
-            className="btn"
-            disabled={busy}
-            onClick={() =>
-              action(() =>
-                decision === "DELETE"
-                  ? participationService.remove(bookingId)
-                  : participationService.review(bookingId, {
-                      revision: data.revision,
-                      decision,
-                      note: reviewNote,
-                    }),
-              )
-            }
-          >
-            Xác nhận
-          </button>
+                onClick={() => setDecision(null)}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() =>
+                  action(() =>
+                    decision === "DELETE"
+                      ? participationService.remove(bookingId)
+                      : participationService.review(bookingId, {
+                          revision: data.revision,
+                          decision,
+                          note: reviewNote,
+                        }),
+                  )
+                }
+              >
+                {busy ? "Đang xác nhận..." : "Xác nhận"}
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
     </section>

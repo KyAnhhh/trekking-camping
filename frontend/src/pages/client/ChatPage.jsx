@@ -13,8 +13,11 @@ import {
   Plus,
 } from 'lucide-react';
 import ChatPanel from '../../components/chat/ChatPanel';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function ChatPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const [params] = useSearchParams();
   const tour = params.get('tour');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -36,33 +39,35 @@ export default function ChatPage() {
               <PanelLeftClose size={18} />
             </button>
           </div>
-          <p className="eyebrow">NGƯỜI BẠN TRƯỚC CHUYẾN ĐI</p>
+          <p className="eyebrow">{isEn ? 'PRE-TRIP COMPANION' : 'NGƯỜI BẠN TRƯỚC CHUYẾN ĐI'}</p>
           <h2 style={{ fontSize: '1.4rem', margin: '8px 0 12px', fontWeight: 700 }}>
-            Cùng tìm hướng đi.
+            {isEn ? 'Find your trail.' : 'Cùng tìm hướng đi.'}
           </h2>
           <p className="muted" style={{ fontSize: '0.82rem', lineHeight: 1.5, margin: '0 0 16px' }}>
-            Trợ lý AI giúp bạn giải đáp độ khó, chuẩn bị hành trang, so sánh tour và cập nhật thời tiết thực địa.
+            {isEn
+              ? 'AI assistant helps you check trail difficulty, packing gear, compare tours, and weather alerts.'
+              : 'Trợ lý AI giúp bạn giải đáp độ khó, chuẩn bị hành trang, so sánh tour và cập nhật thời tiết thực địa.'}
           </p>
           <div className="chat-topics">
             <span>
               <Backpack size={16} />
-              Hành trang chuẩn bị & thuê đồ
+              {isEn ? 'Packing list & gear rental' : 'Hành trang chuẩn bị & thuê đồ'}
             </span>
             <span>
               <Scale size={16} />
-              So sánh đối chiếu cung đường
+              {isEn ? 'Compare trail routes' : 'So sánh đối chiếu cung đường'}
             </span>
             <span>
               <Mountain size={16} />
-              Lịch trình chi tiết từng ngày
+              {isEn ? 'Day-by-day itinerary' : 'Lịch trình chi tiết từng ngày'}
             </span>
             <span>
               <CloudSun size={16} />
-              Khí tượng & cảnh báo an toàn
+              {isEn ? 'Weather & safety alerts' : 'Khí tượng & cảnh báo an toàn'}
             </span>
           </div>
           <Link className="text-link" to="/tours" style={{ marginTop: 'auto', paddingTop: '16px' }}>
-            Tự khám phá các tour <ArrowUpRight size={16} />
+            {isEn ? 'Browse all tours' : 'Tự khám phá các tour'} <ArrowUpRight size={16} />
           </Link>
         </aside>
       )}

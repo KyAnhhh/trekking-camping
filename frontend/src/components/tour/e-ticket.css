@@ -307,7 +307,7 @@
   }
 
   /* Completely eliminate the main app tree and everything else from print flow */
-  body > *:not(.eticket-overlay) {
+  body > *:not(.eticket-overlay):not(.cert-modal-overlay) {
     display: none !important;
   }
 

@@ -40,17 +40,18 @@ export default function TourReviews({ tourId }) {
           </p>
           {data.items.map((r) => (
             <article className="review-item" key={r.id}>
-              <ReviewPhotos reviewId={r.id} initialPhotos={r.photos} />
               <h3>
                 {r.author} · {r.rating}/5 sao
               </h3>
               <p className="small muted">
                 {new Date(r.createdAt).toLocaleDateString("vi-VN")} ·{" "}
                 {r.verified ? "Đã tham gia chuyến đi" : "Đánh giá"}
+                {r.photos?.length > 0 ? ` · Có ${r.photos.length} ảnh thực tế` : ""}
               </p>
               <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
                 {r.comment}
               </p>
+              <ReviewPhotos reviewId={r.id} initialPhotos={r.photos} />
             </article>
           ))}
           <div className="payment-actions">

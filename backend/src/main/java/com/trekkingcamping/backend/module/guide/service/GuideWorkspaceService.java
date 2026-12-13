@@ -92,6 +92,12 @@ public class GuideWorkspaceService {
         em.persist(new GuideAssignmentEvent(id,g.getId(),email,input.decision(),a.getResponseReason()));
         for(var admin:users.findByRoleNameAndIsActiveTrue("ROLE_ADMIN"))notifications.emit(admin,"guide-response:"+a.getId()+":"+input.decision(),
             "Hướng dẫn viên đã phản hồi lịch","Phân công lịch #"+id+": "+("ACCEPTED".equals(input.decision())?"đã nhận đoàn":"từ chối; xem lý do trong quản trị"),"/admin/guide-assignments");
+        Map<String, Object> wsPayload = new LinkedHashMap<>();
+        wsPayload.put("scheduleId", id);
+        wsPayload.put("assignmentId", a.getId());
+        wsPayload.put("decision", input.decision());
+        wsPayload.put("guideName", g.getFullName() != null ? g.getFullName() : "");
+        notifications.broadcastAfterCommit("GUIDE_RESPONSE_UPDATED", wsPayload);
     }
     @Transactional(readOnly=true) public Roster roster(String email,Long id,int page) {
         var g=guide(email);var s=schedules.findById(id).orElseThrow(GuideWorkspaceService::missing);assigned(g,id);

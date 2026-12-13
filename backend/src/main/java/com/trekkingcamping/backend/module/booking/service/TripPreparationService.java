@@ -1,6 +1,9 @@
 package com.trekkingcamping.backend.module.booking.service;
 import com.trekkingcamping.backend.module.booking.entity.Booking;
 import com.trekkingcamping.backend.module.booking.repository.BookingRepository;
+import com.trekkingcamping.backend.module.gear.entity.GearRentalItem;
+import com.trekkingcamping.backend.module.gear.entity.GearRentalOrder;
+import com.trekkingcamping.backend.module.gear.repository.GearRentalOrderRepository;
 import com.trekkingcamping.backend.module.user.repository.UserRepository;
 import com.trekkingcamping.backend.module.tour.repository.TourGearRepository;
 import com.trekkingcamping.backend.module.tour.repository.TourRepository;
@@ -18,7 +21,9 @@ import java.nio.charset.StandardCharsets;
 
 @Service
 public class TripPreparationService {
- public record Item(String key,String label,boolean checked,boolean custom) {}
+ public record Item(String key,String label,boolean checked,boolean custom,boolean rented,int rentedQuantity) {
+  public Item(String key,String label,boolean checked,boolean custom) { this(key,label,checked,custom,false,0); }
+ }
  public record View(Long bookingId,String tour,String status,LocalDate departureDate,LocalDate returnDate,
    LocalDateTime pickupAt,String pickupPoint,String requirements,List<Item> items,List<Map<String,Object>> itinerary,List<Map<String,Object>> guides) {
    public View(Long bookingId,String tour,String status,LocalDate departureDate,LocalDate returnDate,LocalDateTime pickupAt,String pickupPoint,String requirements,List<Item> items){this(bookingId,tour,status,departureDate,returnDate,pickupAt,pickupPoint,requirements,items,List.of(),List.of());}
@@ -33,14 +38,19 @@ public class TripPreparationService {
  private final TourGearRepository gears;
  private final JdbcTemplate jdbc;
  private final TourRepository tours;
+ private final GearRentalOrderRepository gearRentalOrders;
 
  @org.springframework.beans.factory.annotation.Autowired
+ public TripPreparationService(BookingRepository b, UserRepository u, TourGearRepository g, JdbcTemplate j, TourRepository t, GearRentalOrderRepository gro) {
+  bookings = b; users = u; gears = g; jdbc = j; tours = t; gearRentalOrders = gro;
+ }
+
  public TripPreparationService(BookingRepository b, UserRepository u, TourGearRepository g, JdbcTemplate j, TourRepository t) {
-  bookings = b; users = u; gears = g; jdbc = j; tours = t;
+  this(b, u, g, j, t, null);
  }
 
  public TripPreparationService(BookingRepository b, UserRepository u, TourGearRepository g, JdbcTemplate j) {
-  this(b, u, g, j, null);
+  this(b, u, g, j, null, null);
  }
  @Transactional(readOnly=true) public View get(String email,Long id){return view(owned(email,id,false));}
  @Transactional(readOnly=true) public View forAssistant(Long userId,Long id){
@@ -68,7 +78,35 @@ public class TripPreparationService {
   var stored=jdbc.queryForList("SELECT item_key,label,checked FROM booking_checklist WHERE booking_id=? ORDER BY item_key",b.getId());
   Map<String,Boolean> checks=new HashMap<>();Set<String> custom=new HashSet<>();
   for(var row:stored){String key=(String)row.get("item_key");checks.put(key,Boolean.TRUE.equals(row.get("checked")));if(row.get("label")!=null){labels.put(key,(String)row.get("label"));custom.add(key);}}
-  var items=labels.entrySet().stream().map(e->new Item(e.getKey(),e.getValue(),checks.getOrDefault(e.getKey(),false),custom.contains(e.getKey()))).toList();
+  Map<String,Integer> rentedByKeyword = new LinkedHashMap<>();
+  if (gearRentalOrders != null) {
+   for (GearRentalOrder ro : gearRentalOrders.findByBookingIdAndStatusIn(b.getId(), List.of("CONFIRMED", "DELIVERED"))) {
+    for (GearRentalItem ri : ro.getItems()) {
+     if (ri.getGearItem() != null && ri.getGearItem().getName() != null) {
+      rentedByKeyword.merge(ri.getGearItem().getName().toLowerCase(Locale.ROOT), ri.getQuantity(), Integer::sum);
+     }
+    }
+   }
+  }
+  var items=labels.entrySet().stream().map(e->{
+   String lblLower = e.getValue().toLowerCase(Locale.ROOT);
+   int rentedQty = 0;
+   for (var re : rentedByKeyword.entrySet()) {
+    String rName = re.getKey();
+    if (lblLower.contains(rName) || rName.contains(lblLower)
+        || (rName.contains("gậy") && lblLower.contains("gậy"))
+        || (rName.contains("lều") && lblLower.contains("lều"))
+        || (rName.contains("túi ngủ") && lblLower.contains("túi ngủ"))
+        || (rName.contains("đèn") && lblLower.contains("đèn"))
+        || (rName.contains("giày") && lblLower.contains("giày"))
+        || (rName.contains("balo") && lblLower.contains("balo"))) {
+     rentedQty += re.getValue();
+    }
+   }
+   boolean isRented = rentedQty > 0;
+   boolean isChecked = isRented || checks.getOrDefault(e.getKey(), false);
+   return new Item(e.getKey(),e.getValue(),isChecked,custom.contains(e.getKey()),isRented,rentedQty);
+  }).toList();
   var s=b.getSchedule();var profile=s.getTour().getAdventureProfile();
   var days=jdbc.queryForList("SELECT day_number,title,left(description,3000) AS description FROM tour_itineraries WHERE tour_id=? ORDER BY day_number LIMIT 30",s.getTour().getId());
   var team=jdbc.queryForList("SELECT g.full_name AS name,a.role FROM schedule_guides a JOIN guides g ON g.id=a.guide_id WHERE a.schedule_id=? AND a.response_status IN ('ACCEPTED','LEGACY') AND g.active=true ORDER BY a.id LIMIT 20",s.getId());

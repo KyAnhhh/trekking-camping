@@ -44,6 +44,7 @@ public class SecurityConfig {
                 // 1. Preflight CORS requests
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/guide-workspace/**").hasRole("GUIDE")
+                .requestMatchers("/api/guide/**").hasAnyRole("GUIDE", "ADMIN")
 
                 // 2. Public API Chatbot & Auth (cho phép khách chưa đăng nhập hỏi tư vấn thoải mái)
                 .requestMatchers("/error").permitAll()
@@ -56,12 +57,18 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/guide-invitations/preview", "/api/guide-invitations/accept").permitAll()
                 // The gateway authenticates this callback with HMAC, not a user's JWT.
                 .requestMatchers(HttpMethod.POST, "/api/payments/momo/ipn").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/return").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/payments/vnpay/return", "/api/payments/vnpay/ipn").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/tours", "/api/tours/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/media/tours/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/gears", "/api/gears/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/gears/ai-suggestions").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/gear-rentals/check-availability").permitAll()
+                .requestMatchers("/api/gear-rentals/**").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/media/tours/*", "/api/media/gears/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/media/reviews/*", "/api/reviews/*/photos").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/guides/*", "/api/media/guides/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/certificates/verify/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/promotions").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/promotions/validate").permitAll()
                 .requestMatchers("/api/tours/**", "/api/tours", "/api/chat/ingest-tours", "/api/admin/**", "/api/users/**", "/api/users").hasRole("ADMIN")
                 .requestMatchers("/api/bookings/**").authenticated()
                 

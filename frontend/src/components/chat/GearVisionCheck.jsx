@@ -17,6 +17,7 @@ import { aiVisionService } from '../../api/aiVisionService';
 import { tourApi } from '../../api/tourService';
 import { useLanguage } from '../../context/LanguageContext';
 import { errorMessage } from '../../utils/tour';
+import AiGearUpsellBar from '../gear/AiGearUpsellBar';
 import './gear-vision.css';
 
 const MAX_RAW_BYTES = 12 * 1024 * 1024;
@@ -519,6 +520,11 @@ export default function GearVisionCheck({
                       </li>
                     ))}
                   </ul>
+                  <AiGearUpsellBar
+                    missingItems={result.missingItems}
+                    bookingId={bookingId}
+                    isEn={isEn}
+                  />
                 </div>
               )}
 
@@ -551,7 +557,7 @@ export default function GearVisionCheck({
                 <div className="gear-feature-item">
                   <span className="feature-badge">⚡</span>
                   <div>
-                    <strong>{isEn ? 'Local YOLOv8 AI (0 Token)' : 'Nhận diện siêu tốc 0 Token'}</strong>
+                    <strong>{isEn ? 'Local YOLO26 AI (0 Token)' : 'Nhận diện siêu tốc 0 Token'}</strong>
                     <div className="small muted">
                       {isEn
                         ? 'Detects footwear, trekking poles, tent, medkit, backpack, etc.'

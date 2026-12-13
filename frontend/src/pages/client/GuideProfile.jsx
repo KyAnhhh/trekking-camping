@@ -2,12 +2,15 @@ import { useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Users } from "lucide-react";
 import { guideService } from "../../api/guideService";
+import { useLanguage } from "../../context/LanguageContext";
 import useResource from "../../hooks/useResource";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import EmptyState from "../../components/common/EmptyState";
 import { mediaUrl } from "../../utils/tour";
 export default function GuideProfile() {
   const { id } = useParams();
+  const { language } = useLanguage();
+  const isEn = language === "en";
   const loader = useCallback(
     async () => (await guideService.profile(id)).data.data,
     [id],
@@ -16,14 +19,14 @@ export default function GuideProfile() {
   return (
     <div className="container page-space">
       <Link className="back-link" to="/tours">
-        ← Khám phá các chuyến đi
+        {isEn ? "← Explore expeditions" : "← Khám phá các chuyến đi"}
       </Link>
       {loading ? (
         <LoadingSpinner />
       ) : error || !data ? (
         <EmptyState
           error
-          title="Chưa tải được hồ sơ"
+          title={isEn ? "Unable to load profile" : "Chưa tải được hồ sơ"}
           description={error}
           onRetry={reload}
         />
@@ -37,24 +40,25 @@ export default function GuideProfile() {
             )}
           </div>
           <div>
-            <p className="eyebrow">NGƯỜI ĐỒNG HÀNH TRÊN CUNG ĐƯỜNG</p>
+            <p className="eyebrow">{isEn ? "TRAIL COMPANION" : "NGƯỜI ĐỒNG HÀNH TRÊN CUNG ĐƯỜNG"}</p>
             <h1>{data.fullName}</h1>
             {data.experienceSince && (
               <p className="status-badge">
-                Đồng hành từ {data.experienceSince}
+                {isEn ? `Guiding since ${data.experienceSince}` : `Đồng hành từ ${data.experienceSince}`}
               </p>
             )}
-            <h2>Giới thiệu</h2>
+            <h2>{isEn ? "Introduction" : "Giới thiệu"}</h2>
             <p className="preserve-lines">
-              {data.bio || "Thông tin giới thiệu đang được cập nhật."}
+              {data.bio || (isEn ? "Biography is being updated." : "Thông tin giới thiệu đang được cập nhật.")}
             </p>
-            <h2>Chuyên môn</h2>
-            <p>{data.specialties || "Đang cập nhật"}</p>
-            <h2>Ngôn ngữ</h2>
-            <p>{data.languages || "Đang cập nhật"}</p>
+            <h2>{isEn ? "Specialties" : "Chuyên môn"}</h2>
+            <p>{data.specialties || (isEn ? "Updating" : "Đang cập nhật")}</p>
+            <h2>{isEn ? "Languages" : "Ngôn ngữ"}</h2>
+            <p>{data.languages || (isEn ? "Updating" : "Đang cập nhật")}</p>
             <p className="small muted">
-              Người dẫn đoàn được phân công riêng cho từng ngày khởi hành. Xem
-              lịch của tour để biết đội ngũ đồng hành.
+              {isEn
+                ? "Guides are assigned per departure schedule. Check tour schedules to see the assigned team."
+                : "Người dẫn đoàn được phân công riêng cho từng ngày khởi hành. Xem lịch của tour để biết đội ngũ đồng hành."}
             </p>
           </div>
         </article>

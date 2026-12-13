@@ -1,0 +1,60 @@
+package com.trekkingcamping.backend.module.gear.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+public record GearRentalOrderDto(
+        Long id,
+        String orderCode,
+        Long bookingId,
+        String bookingCode,
+        LocalDate rentalStartDate,
+        LocalDate rentalEndDate,
+        Integer rentalDays,
+        BigDecimal totalRentalFee,
+        BigDecimal discountAmount,
+        String voucherCode,
+        BigDecimal lateFeeAmount,
+        BigDecimal totalDepositFee,
+        BigDecimal totalPayable,
+        BigDecimal finalRefundAmount,
+        Boolean depositRefunded,
+        String refundStatus,
+        String refundBankName,
+        String refundAccountNumber,
+        String refundAccountName,
+        String refundReferenceCode,
+        String status,
+        LocalDateTime holdExpiresAt,
+        String pickupMethod,
+        String pickupLocation,
+        String pickupNote,
+        BigDecimal shippingFee,
+        String shippingAddress,
+        String recipientPhone,
+        BigDecimal extraPayableAmount,
+        List<String> deliveryPhotos,
+        List<String> inspectionPhotos,
+        LocalDateTime createdAt,
+        List<OrderItemDto> items
+) {
+    public record OrderItemDto(
+            Long id,
+            Long gearItemId,
+            Long gearVariantId,
+            String gearCode,
+            String gearName,
+            String variantLabel,
+            String variantSku,
+            String category,
+            String imageUrl,
+            Integer quantity,
+            BigDecimal unitPricePerDay,
+            BigDecimal unitDepositFee,
+            String returnCondition,
+            BigDecimal deductionAmount,
+            String inspectionNote
+    ) {}
+}

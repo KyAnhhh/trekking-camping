@@ -57,12 +57,7 @@ public class CertificateService {
             }
         }
 
-        boolean isCompleted = "COMPLETED".equalsIgnoreCase(booking.getStatus());
-        boolean isPastTour = "CONFIRMED".equalsIgnoreCase(booking.getStatus())
-                && booking.getSchedule() != null
-                && booking.getSchedule().getReturnDate() != null
-                && booking.getSchedule().getReturnDate().isBefore(LocalDate.now().plusDays(1));
-        boolean eligible = isCompleted || isPastTour || admin;
+        boolean eligible = "COMPLETED".equalsIgnoreCase(booking.getStatus());
 
         String leadGuide = resolveLeadGuide(booking);
         List<BookingPassenger> passengers = passengerRepository.findByBookingIdOrderByPositionAsc(bookingId);
@@ -116,12 +111,7 @@ public class CertificateService {
             matched = passengers.get(0);
         }
 
-        boolean isCompleted = "COMPLETED".equalsIgnoreCase(booking.getStatus());
-        boolean isPastTour = "CONFIRMED".equalsIgnoreCase(booking.getStatus())
-                && booking.getSchedule() != null
-                && booking.getSchedule().getReturnDate() != null
-                && booking.getSchedule().getReturnDate().isBefore(LocalDate.now().plusDays(1));
-        boolean eligible = isCompleted || isPastTour;
+        boolean eligible = "COMPLETED".equalsIgnoreCase(booking.getStatus());
 
         return buildCertificate(booking, matched, targetPosition, leadGuide, eligible);
     }

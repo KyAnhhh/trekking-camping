@@ -1,12 +1,11 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Mountain, Menu, X, UserRound, ChevronDown, Sun, Moon } from "lucide-react";
+import { Mountain, Menu, X, UserRound, ChevronDown, ShoppingBag } from "lucide-react";
 import { AuthContext } from "../../context/AuthContext";
-import { useTheme } from "../../context/ThemeContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { GEAR_CART_EVENT, getGearCartCount } from "../../utils/gearCart";
 import AccountMenu from "./AccountMenu";
 import HeaderNavigation from "./HeaderNavigation";
-import NotificationBell from "./NotificationBell";
 
 export function Brand({ admin = false }) {
   const { t } = useLanguage();
@@ -29,10 +28,10 @@ export function Brand({ admin = false }) {
 
 export default function Navbar() {
   const { user, logout, loggingOut, logoutError } = useContext(AuthContext);
-  const { theme, toggleTheme } = useTheme();
-  const { language, toggleLanguage, t } = useLanguage();
+  const { language, t } = useLanguage();
   const [open, setOpen] = useState(null);
   const [scrolled, setScrolled] = useState(false);
+  const [gearCartCount, setGearCartCount] = useState(() => getGearCartCount());
   const marker = useRef(null);
   const header = useRef(null);
   const accountTrigger = useRef(null);
@@ -42,6 +41,16 @@ export default function Navbar() {
   const identity = user ? `${user.username || user.email}:${user.role}` : null;
 
   useEffect(() => setOpen(null), [location.key, identity]);
+  useEffect(() => {
+    const syncCartCount = () => setGearCartCount(getGearCartCount());
+    syncCartCount();
+    window.addEventListener(GEAR_CART_EVENT, syncCartCount);
+    window.addEventListener("storage", syncCartCount);
+    return () => {
+      window.removeEventListener(GEAR_CART_EVENT, syncCartCount);
+      window.removeEventListener("storage", syncCartCount);
+    };
+  }, []);
   useEffect(() => {
     if (!('IntersectionObserver' in window)) return;
     const observer = new IntersectionObserver(([entry]) => setScrolled(!entry.isIntersecting));
@@ -76,14 +85,14 @@ export default function Navbar() {
   }, [open]);
 
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 1200px)");
+    const media = window.matchMedia("(max-width: 1340px)");
     const close = () => setOpen(null);
     media.addEventListener("change", close);
     return () => media.removeEventListener("change", close);
   }, []);
 
   useEffect(() => {
-    if (!open || !window.matchMedia("(max-width: 1200px)").matches) return;
+    if (!open || !window.matchMedia("(max-width: 1340px)").matches) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previous; };
@@ -106,35 +115,22 @@ export default function Navbar() {
           <HeaderNavigation open={open === "navigation"} onNavigate={close} />
           
           <div className="header-actions">
-            {/* Quick theme and language toggles */}
             <div className="header-util-actions">
-              <button
-                type="button"
-                className="theme-toggle-btn"
-                onClick={toggleTheme}
-                aria-label={t("nav.theme_toggle")}
-                title={theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
+              <Link
+                to="/gear-rental/order"
+                className="theme-toggle-btn header-gear-cart-btn"
+                onClick={close}
+                aria-label={language === "en" ? "Gear rental order" : "Đơn thuê đồ"}
+                title={language === "en" ? "Gear rental order" : "Đơn thuê đồ"}
               >
-                {theme === "dark" ? (
-                  <Sun size={18} aria-hidden="true" />
-                ) : (
-                  <Moon size={18} aria-hidden="true" />
+                <ShoppingBag size={18} aria-hidden="true" />
+                {gearCartCount > 0 && (
+                  <span className="header-gear-cart-badge">
+                    {gearCartCount > 99 ? "99+" : gearCartCount}
+                  </span>
                 )}
-              </button>
-
-              <button
-                type="button"
-                className="lang-toggle-btn"
-                onClick={toggleLanguage}
-                aria-label={t("nav.lang_toggle")}
-                title={language === "vi" ? "Switch to English" : "Chuyển sang Tiếng Việt"}
-              >
-                <span className="lang-flag">{language === "vi" ? "🇻🇳" : "🇬🇧"}</span>
-                <span className="lang-code">{language === "vi" ? "VI" : "EN"}</span>
-              </button>
+              </Link>
             </div>
-
-            <NotificationBell />
 
             {user ? (
               <div className="header-account">

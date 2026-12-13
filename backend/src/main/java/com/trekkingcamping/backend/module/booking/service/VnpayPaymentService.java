@@ -17,15 +17,26 @@ public class VnpayPaymentService {
         this.queryClient = queryClient;
     }
     public Checkout start(String email, Long bookingId, String clientIp) {
+        return startAttempt(() -> store.prepare(email, bookingId, METHOD),
+                () -> store.prepare(email, bookingId, METHOD), clientIp);
+    }
+
+    public Checkout startGearRental(String email, Long rentalOrderId, String clientIp) {
+        return startAttempt(() -> store.prepareGearRental(email, rentalOrderId, METHOD),
+                () -> store.prepareGearRental(email, rentalOrderId, METHOD), clientIp);
+    }
+
+    private Checkout startAttempt(java.util.function.Supplier<MomoPaymentStore.Attempt> preparer,
+                                  java.util.function.Supplier<MomoPaymentStore.Attempt> rePreparer,
+                                  String clientIp) {
         config.requireCheckout();
-        var attempt = store.prepare(email, bookingId, METHOD);
+        var attempt = preparer.get();
         if (gateway.expired(attempt.orderId())) {
             var resolved = reconcile(attempt, clientIp);
             if ("SUCCESS".equals(resolved.status()) || "REFUND_REQUIRED".equals(resolved.status())) return resolved;
             if (!java.util.Set.of("FAILED", "EXPIRED").contains(resolved.status())) throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.CONFLICT, "VNPAY vẫn đang xử lý giao dịch cũ. Chưa thể tạo thanh toán mới; hãy kiểm tra lại sau.");
-            // New transaction rechecks booking/amount/status under the same booking row lock.
-            attempt = store.prepare(email, bookingId, METHOD);
+            attempt = rePreparer.get();
         }
         return new Checkout(attempt.bookingId(), attempt.orderId(), attempt.status(), gateway.paymentUrl(attempt, clientIp));
     }
@@ -33,6 +44,9 @@ public class VnpayPaymentService {
     public Checkout refresh(String email, String orderId, String clientIp) {
         var attempt = store.getForUser(email, orderId, METHOD);
         return "PENDING".equals(attempt.status()) ? reconcile(attempt, clientIp) : checkout(attempt);
+    }
+    public Checkout reconcilePendingSystem(MomoPaymentStore.Attempt attempt) {
+        return "PENDING".equals(attempt.status()) ? reconcile(attempt, "127.0.0.1") : checkout(attempt);
     }
     private Checkout reconcile(MomoPaymentStore.Attempt attempt, String ip) {
         var result = queryClient.query(attempt, ip);

@@ -3,6 +3,8 @@ package com.trekkingcamping.backend.module.booking.service;
 import com.trekkingcamping.backend.module.booking.entity.*;
 import com.trekkingcamping.backend.module.booking.repository.*;
 import com.trekkingcamping.backend.module.booking.websocket.BookingWebSocketHandler;
+import com.trekkingcamping.backend.module.gear.entity.GearRentalOrder;
+import com.trekkingcamping.backend.module.gear.repository.GearRentalOrderRepository;
 import com.trekkingcamping.backend.module.tour.repository.TourScheduleRepository;
 import com.trekkingcamping.backend.module.user.entity.User;
 import com.trekkingcamping.backend.module.user.repository.UserRepository;
@@ -26,6 +28,7 @@ public class MomoPaymentStore {
     private final UserRepository users;
     private final TourScheduleRepository schedules;
     private final jakarta.persistence.EntityManager entityManager;
+    private final GearRentalOrderRepository gearRentalOrders;
 
     public record Attempt(Long bookingId, String orderId, long amount, String orderInfo, String status) {}
 
@@ -34,18 +37,28 @@ public class MomoPaymentStore {
                             UserRepository users, TourScheduleRepository schedules,
                             jakarta.persistence.EntityManager entityManager,
                             com.trekkingcamping.backend.module.notification.service.NotificationService notifications,
-                            BookingWebSocketHandler webSocketHandler) {
+                            BookingWebSocketHandler webSocketHandler,
+                            GearRentalOrderRepository gearRentalOrders) {
         this.notifications = notifications;
         this.webSocketHandler = webSocketHandler;
         this.bookings = bookings; this.payments = payments; this.users = users; this.schedules = schedules;
         this.entityManager = entityManager;
+        this.gearRentalOrders = gearRentalOrders;
+    }
+
+    public MomoPaymentStore(BookingRepository bookings, PaymentTransactionRepository payments,
+                            UserRepository users, TourScheduleRepository schedules,
+                            jakarta.persistence.EntityManager entityManager,
+                            com.trekkingcamping.backend.module.notification.service.NotificationService notifications,
+                            BookingWebSocketHandler webSocketHandler) {
+        this(bookings, payments, users, schedules, entityManager, notifications, webSocketHandler, null);
     }
 
     public MomoPaymentStore(BookingRepository bookings, PaymentTransactionRepository payments,
                             UserRepository users, TourScheduleRepository schedules,
                             jakarta.persistence.EntityManager entityManager,
                             com.trekkingcamping.backend.module.notification.service.NotificationService notifications) {
-        this(bookings, payments, users, schedules, entityManager, notifications, null);
+        this(bookings, payments, users, schedules, entityManager, notifications, null, null);
     }
 
     @Transactional
@@ -93,6 +106,45 @@ public class MomoPaymentStore {
         return snapshot(payments.save(payment));
     }
 
+    @Transactional
+    public Attempt prepareGearRental(String email, Long rentalOrderId, String method) {
+        requireMethod(method);
+        if (gearRentalOrders == null) throw notFound();
+        User user = requireUser(email);
+        GearRentalOrder order = gearRentalOrders.findByIdForUpdate(rentalOrderId).orElseThrow(this::notFound);
+        entityManager.refresh(order);
+        if (!Objects.equals(order.getUser().getId(), user.getId())) throw notFound();
+        if (!"PENDING_PAYMENT".equals(order.getStatus())) {
+            throw conflict("Chỉ thanh toán đơn thuê đồ đang chờ thanh toán.");
+        }
+        if (order.getHoldExpiresAt() != null && !order.getHoldExpiresAt().isAfter(LocalDateTime.now())) {
+            throw conflict("Đơn thuê đồ đã hết thời gian giữ chỗ 15 phút. Vui lòng tạo đơn mới.");
+        }
+        List<PaymentTransaction> history = payments.findByGearRentalOrderIdOrderByIdDesc(rentalOrderId);
+        if (history.stream().anyMatch(p -> captured(p.getStatus()))) throw conflict("Đơn thuê đồ đã ghi nhận thanh toán.");
+        var pending = history.stream().filter(p -> "PENDING".equals(p.getStatus())).findFirst();
+        if (pending.isPresent()) {
+            if (!method.equals(pending.get().getPaymentMethod())) throw conflict("Đơn có giao dịch từ cổng thanh toán cũ đang chờ xử lý.");
+            if (pending.get().getAmount().compareTo(order.getTotalPayable()) != 0) throw conflict("Số tiền đơn thuê đồ không còn khớp.");
+            return snapshotGearRental(pending.get());
+        }
+        long amount;
+        try { amount = order.getTotalPayable().longValueExact(); }
+        catch (ArithmeticException | NullPointerException e) { throw conflict("Số tiền thanh toán không hợp lệ."); }
+        if ("MOMO_SANDBOX".equals(method) && (amount < 1_000 || amount > 50_000_000)) throw conflict("MoMo sandbox hỗ trợ đơn từ 1.000 đến 50.000.000 đồng.");
+        if ("VNPAY_SANDBOX".equals(method) && (amount < 5_000 || amount > 9_999_999_999L)) throw conflict("Số tiền VNPAY phải từ 5.000 đồng trở lên.");
+        PaymentTransaction payment = new PaymentTransaction();
+        payment.setGearRentalOrder(order);
+        payment.setPaymentTarget("GEAR_RENTAL");
+        payment.setTransactionCode("VNPAY_SANDBOX".equals(method)
+                ? "VN" + LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + UUID.randomUUID().toString().replace("-", "")
+                : "MM-" + UUID.randomUUID());
+        payment.setPaymentMethod(method);
+        payment.setAmount(BigDecimal.valueOf(amount));
+        payment.setStatus("PENDING");
+        return snapshotGearRental(payments.save(payment));
+    }
+
     @Transactional(readOnly = true)
     public Attempt getForUser(String email, String orderId) {
         return getForUser(email, orderId, "MOMO_SANDBOX");
@@ -103,6 +155,11 @@ public class MomoPaymentStore {
         requireMethod(method);
         User user = requireUser(email);
         PaymentTransaction payment = payment(orderId, method);
+        if (payment.getGearRentalOrder() != null) {
+            boolean admin = user.getRole() != null && "ROLE_ADMIN".equals(user.getRole().getName());
+            if (!admin && !Objects.equals(payment.getGearRentalOrder().getUser().getId(), user.getId())) throw notFound();
+            return snapshotGearRental(payment);
+        }
         authorize(payment.getBooking(), user, true);
         return snapshot(payment);
     }
@@ -129,7 +186,9 @@ public class MomoPaymentStore {
         PaymentTransaction payment = payments.findByTransactionCode(orderId).orElseThrow(this::notFound);
         String method = payment.getPaymentMethod();
         long amount = payment.getAmount().longValueExact();
-        String info = orderInfo(payment.getBooking(), method);
+        String info = payment.getGearRentalOrder() != null
+                ? gearOrderInfo(payment.getGearRentalOrder(), method)
+                : orderInfo(payment.getBooking(), method);
         int resultCode;
         if ("SUCCESS".equalsIgnoreCase(targetStatus)) {
             resultCode = 0;
@@ -145,7 +204,12 @@ public class MomoPaymentStore {
         // This is a new, self-contained write transaction after any HTTP call. Discard OSIV's
         // earlier read-only snapshots so they cannot suppress dirty checking or overwrite an IPN.
         entityManager.clear();
-        Long bookingId = payments.findBookingIdByTransactionCode(orderId).orElseThrow(this::notFound);
+        Optional<Long> bookingIdOpt = payments.findBookingIdByTransactionCode(orderId);
+        if (bookingIdOpt.isEmpty()) {
+            Long rentalOrderId = payments.findGearRentalOrderIdByTransactionCode(orderId).orElseThrow(this::notFound);
+            return applyGearRentalResult(rentalOrderId, orderId, amount, resultCode, requestId, orderInfo, method);
+        }
+        Long bookingId = bookingIdOpt.get();
         Booking booking = bookings.findByIdForUpdate(bookingId).orElseThrow(this::notFound);
         // OSIV may retain entities read by getForUser before the external query. Reload under the lock.
         entityManager.refresh(booking);
@@ -235,6 +299,67 @@ public class MomoPaymentStore {
             } catch (Exception ignored) {}
         }
         return snapshot(payment);
+    }
+
+    private Attempt applyGearRentalResult(Long rentalOrderId, String orderId, long amount, int resultCode, String requestId, String orderInfo, String method) {
+        if (gearRentalOrders == null) throw notFound();
+        GearRentalOrder order = gearRentalOrders.findByIdForUpdate(rentalOrderId).orElseThrow(this::notFound);
+        entityManager.refresh(order);
+        PaymentTransaction payment = payment(orderId, method);
+        entityManager.refresh(payment);
+        if (payment.getAmount().compareTo(BigDecimal.valueOf(amount)) != 0
+                || order.getTotalPayable().compareTo(payment.getAmount()) != 0
+                || (requestId != null && !orderId.equals(requestId))
+                || (orderInfo != null && !orderInfo.equals(gearOrderInfo(order, method)))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thông tin thanh toán không khớp với đơn thuê đồ.");
+        }
+        if (captured(payment.getStatus())) return snapshotGearRental(payment);
+        LocalDateTime now = LocalDateTime.now();
+        if (resultCode == 0 || resultCode == 9000) {
+            boolean alreadyPaid = payments.findByGearRentalOrderIdOrderByIdDesc(order.getId()).stream()
+                    .anyMatch(p -> !Objects.equals(p.getTransactionCode(), orderId) && captured(p.getStatus()));
+            boolean holdValid = order.getHoldExpiresAt() == null || order.getHoldExpiresAt().isAfter(now);
+            boolean fulfill = "PENDING_PAYMENT".equals(order.getStatus()) && holdValid && !alreadyPaid;
+            payment.setStatus(fulfill ? "SUCCESS" : "REFUND_REQUIRED");
+            payment.setPaidAt(now);
+            if (fulfill) {
+                order.setStatus("CONFIRMED");
+                order.setHoldExpiresAt(null);
+                order.setUpdatedAt(now);
+                gearRentalOrders.save(order);
+                try {
+                    if (webSocketHandler != null) {
+                        Map<String, Object> wsPayload = new HashMap<>();
+                        wsPayload.put("rentalOrderId", order.getId());
+                        wsPayload.put("orderCode", order.getOrderCode());
+                        wsPayload.put("bookingId", order.getBooking() != null ? order.getBooking().getId() : null);
+                        wsPayload.put("amount", payment.getAmount());
+                        wsPayload.put("method", method);
+                        wsPayload.put("status", "SUCCESS");
+                        wsPayload.put("customerName", order.getUser().getFullName());
+                        wsPayload.put("message", "Đơn thuê đồ " + order.getOrderCode() + " đã thanh toán thành công " + payment.getAmount() + " đ qua " + method);
+                        webSocketHandler.broadcast("GEAR_RENTAL_PAID", wsPayload);
+                    }
+                } catch (Exception ignored) {}
+            }
+        } else if (resultCode == -2 && Set.of("VNPAY_SANDBOX", "MOMO_SANDBOX").contains(method) && "PENDING".equals(payment.getStatus())) {
+            payment.setStatus("EXPIRED");
+        } else if (FINAL_FAILURES.contains(resultCode)) {
+            payment.setStatus("FAILED");
+        }
+        payments.save(payment);
+        return snapshotGearRental(payment);
+    }
+
+    private Attempt snapshotGearRental(PaymentTransaction payment) {
+        GearRentalOrder order = payment.getGearRentalOrder();
+        return new Attempt(order.getId(), payment.getTransactionCode(),
+                payment.getAmount().longValueExact(), gearOrderInfo(order, payment.getPaymentMethod()), payment.getStatus());
+    }
+
+    private String gearOrderInfo(GearRentalOrder order, String method) {
+        String info = "Thanh toan thue do " + order.getOrderCode();
+        return "VNPAY_SANDBOX".equals(method) ? info.replaceAll("[^A-Za-z0-9 ]", " ") : info;
     }
 
     private PaymentTransaction payment(String orderId, String method) {

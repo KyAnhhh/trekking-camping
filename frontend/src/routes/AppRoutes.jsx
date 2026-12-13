@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "../components/common/ProtectedRoute";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import ClientLayout from "../layouts/ClientLayout";
+import AuthLayout from "../layouts/AuthLayout";
 import Home from "../pages/client/Home";
 const Login = lazy(() => import("../pages/auth/Login"));
 const Profile = lazy(() => import("../pages/client/Profile"));
@@ -16,6 +17,10 @@ const ResetPassword = lazy(() => import("../pages/auth/ResetPassword"));
 const GuideInvitation = lazy(() => import("../pages/auth/GuideInvitation"));
 const ChatPage = lazy(() => import("../pages/client/ChatPage"));
 const GearVisionPage = lazy(() => import("../pages/client/GearVisionPage"));
+const GearRental = lazy(() => import("../pages/client/GearRental"));
+const GearDetail = lazy(() => import("../pages/client/GearDetail"));
+const GearOrder = lazy(() => import("../pages/client/GearOrder"));
+const MyGearRentals = lazy(() => import("../pages/client/MyGearRentals"));
 const CertificateVerifyPage = lazy(() => import("../pages/client/CertificateVerifyPage"));
 const Handbook = lazy(() => import("../pages/client/Handbook"));
 const About = lazy(() => import("../pages/client/About"));
@@ -42,6 +47,10 @@ const AdminTourDetail = lazy(() => import("../pages/admin/AdminTourDetail"));
 const AdminUsers = lazy(() => import("../pages/admin/AdminUsers"));
 const AdminKnowledge = lazy(() => import("../pages/admin/AdminKnowledge"));
 const AdminAiModels = lazy(() => import("../pages/admin/AdminAiModels"));
+const AdminGears = lazy(() => import("../pages/admin/AdminGears"));
+const AdminGearRentals = lazy(() => import("../pages/admin/AdminGearRentals"));
+const AdminPromotions = lazy(() => import("../pages/admin/AdminPromotions"));
+const Promotions = lazy(() => import("../pages/client/Promotions"));
 function NotFound() {
   return (
     <div className="container not-found">
@@ -71,8 +80,6 @@ export default function AppRoutes() {
           <Route path="notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
           <Route path="guide-workspace" element={<ProtectedRoute allowedRoles={["ROLE_GUIDE", "GUIDE"]}><GuideWorkspace /></ProtectedRoute>} />
           <Route path="guide-workspace/:id" element={<ProtectedRoute allowedRoles={["ROLE_GUIDE", "GUIDE"]}><GuideTrip /></ProtectedRoute>} />
-          <Route path="login" element={<Login />} />
-          <Route path="guide-invitation" element={<GuideInvitation />} />
           <Route
             path="profile"
             element={
@@ -89,16 +96,23 @@ export default function AppRoutes() {
               </ProtectedRoute>
             }
           />
-          <Route path="register" element={<Register />} />
-          <Route path="forgot-password" element={<ForgotPassword />} />
-          <Route path="reset-password" element={<ResetPassword />} />
           <Route path="chat" element={<ChatPage />} />
           <Route path="gear-check" element={<GearVisionPage />} />
           <Route path="gear-vision" element={<Navigate to="/gear-check" replace />} />
+          <Route path="gear-rental" element={<GearRental />} />
+          <Route path="gear-rental/order" element={<GearOrder />} />
+          <Route path="gear-rental/checkout" element={<GearOrder />} />
+          <Route path="gear-rental/:id" element={<GearDetail />} />
+          <Route path="gears" element={<Navigate to="/gear-rental" replace />} />
+          <Route
+            path="my-gear-rentals"
+            element={<Navigate to="/my-bookings?tab=rentals" replace />}
+          />
           <Route path="certificate/verify/:code" element={<CertificateVerifyPage />} />
           <Route path="certificates/verify/:code" element={<CertificateVerifyPage />} />
           <Route path="certificate/verify" element={<CertificateVerifyPage />} />
           <Route path="handbook" element={<Handbook />} />
+          <Route path="promotions" element={<Promotions />} />
           <Route path="about" element={<About />} />
           <Route path="destinations" element={<Destinations />} />
           <Route path="contact" element={<Contact />} />
@@ -139,6 +153,13 @@ export default function AppRoutes() {
             }
           />
         </Route>
+        <Route element={<AuthLayout />}>
+          <Route path="login" element={<Login />} />
+          <Route path="register" element={<Register />} />
+          <Route path="forgot-password" element={<ForgotPassword />} />
+          <Route path="reset-password" element={<ResetPassword />} />
+          <Route path="guide-invitation" element={<GuideInvitation />} />
+        </Route>
         <Route
           path="admin"
           element={
@@ -151,6 +172,9 @@ export default function AppRoutes() {
           <Route path="dashboard" element={<Navigate to="/admin" replace />} />
           <Route path="tours" element={<AdminTours />} />
           <Route path="tours/:slug" element={<AdminTourDetail />} />
+          <Route path="gears" element={<AdminGears />} />
+          <Route path="gear-rentals" element={<AdminGearRentals />} />
+          <Route path="promotions" element={<AdminPromotions />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="guides" element={<AdminGuides />} />
           <Route path="guide-assignments" element={<AdminGuideAssignments />} />

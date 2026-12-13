@@ -28,7 +28,7 @@ export default function TimeHero({ theme = 'night' }) {
   });
 
   return (
-    <div className="container hero-outer-frame">
+    <div className="hero-outer-frame">
       <section className="hero time-hero hero-editorial-banner" ref={heroRef} aria-labelledby="home-title">
         {/* Main Panoramic Mountain Trekking & Camping Banner */}
         <div className="time-landscape" ref={landscapeRef} aria-hidden="true">

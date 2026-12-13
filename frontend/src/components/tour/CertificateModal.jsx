@@ -129,6 +129,18 @@ export default function CertificateModal({
           )}
 
           <div className="cert-modal-actions">
+            {activeCert?.certificateCode && (
+              <a
+                href={`/certificate/verify/${encodeURIComponent(activeCert.certificateCode)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="cert-btn cert-btn-copy"
+                style={{ textDecoration: "none" }}
+                title="Mở trang tra cứu & xác minh chứng nhận công khai"
+              >
+                <ExternalLink size={15} /> Xác minh công khai
+              </a>
+            )}
             <button
               type="button"
               className="cert-btn cert-btn-copy"

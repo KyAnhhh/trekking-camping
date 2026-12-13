@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { Camera, ChevronDown, Compass, Sparkles } from "lucide-react";
+import { ArrowUpRight, Camera, ChevronDown, Compass, Map, Sparkles } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 
 export default function HeaderNavigation({ open, onNavigate }) {
@@ -14,6 +14,7 @@ export default function HeaderNavigation({ open, onNavigate }) {
 
   const isAiActive =
     location.pathname === "/chat" ||
+    location.pathname === "/planner" ||
     location.pathname === "/gear-check" ||
     location.pathname === "/gear-vision";
 
@@ -44,13 +45,13 @@ export default function HeaderNavigation({ open, onNavigate }) {
   }, [aiMenuOpen]);
 
   const handleMouseEnter = () => {
-    if (window.matchMedia("(max-width: 1200px)").matches) return;
+    if (window.matchMedia("(max-width: 1340px)").matches) return;
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     setAiMenuOpen(true);
   };
 
   const handleMouseLeave = () => {
-    if (window.matchMedia("(max-width: 1200px)").matches) return;
+    if (window.matchMedia("(max-width: 1340px)").matches) return;
     timeoutRef.current = setTimeout(() => {
       setAiMenuOpen(false);
     }, 150);
@@ -74,6 +75,8 @@ export default function HeaderNavigation({ open, onNavigate }) {
     >
       <NavLink to="/tours">{t("nav.tours")}</NavLink>
       <NavLink to="/departures">{t("nav.departures")}</NavLink>
+      <NavLink to="/gear-rental">{isEn ? "Gear Rental" : "Thuê đồ"}</NavLink>
+      <NavLink to="/promotions">{isEn ? "Promotions" : "Ưu đãi"}</NavLink>
       <NavLink to="/destinations">{t("nav.destinations")}</NavLink>
       <NavLink to="/handbook">{t("nav.handbook")}</NavLink>
       <NavLink to="/about">{t("nav.about")}</NavLink>
@@ -114,12 +117,11 @@ export default function HeaderNavigation({ open, onNavigate }) {
               }}
             >
               <div className="ai-menu-icon chat-icon">
-                <Compass size={18} aria-hidden="true" />
+                <Compass size={20} aria-hidden="true" />
               </div>
               <div className="ai-menu-text">
                 <div className="ai-menu-title-row">
                   <strong>{isEn ? "Trip Planner & Chat" : "Tư vấn hành trình"}</strong>
-                  <span className="ai-badge-gemini">Gemini</span>
                 </div>
                 <p className="ai-menu-desc">
                   {isEn
@@ -127,6 +129,32 @@ export default function HeaderNavigation({ open, onNavigate }) {
                     : "Hỏi đáp lịch trình, thời tiết & tư vấn tour"}
                 </p>
               </div>
+              <ArrowUpRight size={15} className="ai-menu-arrow" aria-hidden="true" />
+            </NavLink>
+
+            <NavLink
+              to="/planner"
+              className="ai-menu-item"
+              role="menuitem"
+              onClick={() => {
+                setAiMenuOpen(false);
+                onNavigate?.();
+              }}
+            >
+              <div className="ai-menu-icon chat-icon">
+                <Map size={20} aria-hidden="true" />
+              </div>
+              <div className="ai-menu-text">
+                <div className="ai-menu-title-row">
+                  <strong>{isEn ? "AI Itinerary Planner" : "Lập lịch trình AI"}</strong>
+                </div>
+                <p className="ai-menu-desc">
+                  {isEn
+                    ? "Build & save personalized day-by-day trip notebooks"
+                    : "Tạo & lưu sổ tay lịch trình cá nhân hóa theo ngân sách"}
+                </p>
+              </div>
+              <ArrowUpRight size={15} className="ai-menu-arrow" aria-hidden="true" />
             </NavLink>
 
             <NavLink
@@ -139,19 +167,19 @@ export default function HeaderNavigation({ open, onNavigate }) {
               }}
             >
               <div className="ai-menu-icon vision-icon">
-                <Camera size={18} aria-hidden="true" />
+                <Camera size={20} aria-hidden="true" />
               </div>
               <div className="ai-menu-text">
                 <div className="ai-menu-title-row">
                   <strong>{isEn ? "Gear Vision Check" : "Soát đồ qua ảnh"}</strong>
-                  <span className="ai-badge-yolo">YOLO26</span>
                 </div>
                 <p className="ai-menu-desc">
                   {isEn
-                    ? "Detects 8 trekking items with zero tokens"
+                    ? "Detect 8 trekking items & safety readiness"
                     : "Nhận diện 8 loại trang bị & chấm điểm an toàn"}
                 </p>
               </div>
+              <ArrowUpRight size={15} className="ai-menu-arrow" aria-hidden="true" />
             </NavLink>
           </div>
         </div>

@@ -31,6 +31,9 @@ public class BookingService {
     private final TourScheduleRepository scheduleRepository;
     private final UserRepository userRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.trekkingcamping.backend.module.promotion.service.PromotionService promotionService;
+
     @org.springframework.beans.factory.annotation.Autowired
     public BookingService(BookingRepository bookingRepository,
                           TourScheduleRepository scheduleRepository,
@@ -87,9 +90,13 @@ public class BookingService {
         if (schedule.getAvailableSlots() == 0) schedule.setStatus("FULL");
         scheduleRepository.save(schedule);
 
-        // Tính tổng tiền = Số người * Đơn giá Tour
+        // Tính tổng tiền = Số người * Đơn giá Tour (- voucher nếu có)
         BigDecimal totalAmount = schedule.getTour().getPricePerPax()
                 .multiply(BigDecimal.valueOf(dto.getNumberOfPax()));
+        if (dto.getVoucherCode() != null && !dto.getVoucherCode().isBlank() && promotionService != null) {
+            BigDecimal discount = promotionService.applyAndConsumeVoucher(dto.getVoucherCode(), "TOUR", totalAmount);
+            totalAmount = totalAmount.subtract(discount).max(BigDecimal.ZERO);
+        }
 
         // Tạo mã đặt tour ngẫu nhiên dạng: BK-8F3A2B1C
         String bookingCode = "BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();

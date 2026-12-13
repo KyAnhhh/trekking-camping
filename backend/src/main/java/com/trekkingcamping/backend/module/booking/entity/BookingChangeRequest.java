@@ -18,6 +18,9 @@ public class BookingChangeRequest {
  @Column(name="reviewed_by",length=254) private String reviewedBy;
  @Column(name="quoted_amount",precision=19,scale=2) private BigDecimal quotedAmount;
  @Column(name="target_snapshot",columnDefinition="TEXT") private String targetSnapshot;
+ @Column(name="refund_bank_name",length=120) private String refundBankName;
+ @Column(name="refund_account_number",length=60) private String refundAccountNumber;
+ @Column(name="refund_account_name",length=150) private String refundAccountName;
  @Column(name="created_at",nullable=false) private LocalDateTime createdAt;
  @Column(name="reviewed_at") private LocalDateTime reviewedAt;
 }

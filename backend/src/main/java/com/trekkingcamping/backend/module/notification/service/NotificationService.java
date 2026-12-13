@@ -2,17 +2,23 @@ package com.trekkingcamping.backend.module.notification.service;
 
 import com.trekkingcamping.backend.module.notification.repository.NotificationRepository;
 import com.trekkingcamping.backend.module.booking.entity.Booking;
+import com.trekkingcamping.backend.module.booking.websocket.BookingWebSocketHandler;
 import com.trekkingcamping.backend.module.user.entity.User;
 import com.trekkingcamping.backend.module.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class NotificationService {
@@ -20,6 +26,8 @@ public class NotificationService {
     public record Inbox(List<Item> items,long unread,int page,int totalPages,long totalElements) {}
     private final NotificationRepository repository;private final UserRepository users;private final JdbcTemplate jdbc;
     private final boolean emailEnabled;
+    @Autowired(required = false)
+    private BookingWebSocketHandler webSocketHandler;
     public NotificationService(NotificationRepository repository,UserRepository users,JdbcTemplate jdbc,
             @Value("${NOTIFICATION_EMAIL_ENABLED:false}") boolean emailEnabled) {
         this.repository=repository;this.users=users;this.jdbc=jdbc;this.emailEnabled=emailEnabled;
@@ -33,6 +41,35 @@ public class NotificationService {
             values (?,?,?,?,?,CURRENT_TIMESTAMP,?,0,CURRENT_TIMESTAMP)
             on conflict(user_id,event_key) do nothing
             """,recipient.getId(),key,title,body,link,emailEnabled?"PENDING":"SKIPPED");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("userId", recipient.getId());
+        if (recipient.getEmail() != null) payload.put("recipientEmail", recipient.getEmail());
+        if (recipient.getRole() != null && recipient.getRole().getName() != null) {
+            payload.put("recipientRole", recipient.getRole().getName());
+        }
+        payload.put("title", title != null ? title : "");
+        payload.put("body", body != null ? body : "");
+        payload.put("link", link != null ? link : "");
+        broadcastAfterCommit("NOTIFICATION_CREATED", payload);
+    }
+
+    public void broadcastAfterCommit(String eventType, Map<String, Object> payload) {
+        if (webSocketHandler == null || eventType == null) return;
+        Runnable sender = () -> {
+            try {
+                webSocketHandler.broadcast(eventType, payload != null ? payload : Map.of());
+            } catch (Exception ignored) {}
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    sender.run();
+                }
+            });
+        } else {
+            sender.run();
+        }
     }
     @Transactional(propagation=Propagation.MANDATORY)
     public void booking(Booking b,String event,String title,String message) {

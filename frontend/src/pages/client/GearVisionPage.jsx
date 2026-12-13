@@ -109,28 +109,13 @@ export default function GearVisionPage() {
           </nav>
 
           <div className="gear-page-header-content">
-            <div className="gear-page-tags">
-              <span className="page-tag tag-yolo">
-                <Zap size={13} />
-                <span>YOLOv8 Edge AI (8 Classes · 0 Token)</span>
-              </span>
-              <span className="page-tag tag-gemini">
-                <Sparkles size={13} />
-                <span>Gemini Vision Fallback</span>
-              </span>
-              <span className="page-tag tag-safety">
-                <ShieldCheck size={13} />
-                <span>Expedition Trail Readiness</span>
-              </span>
-            </div>
-
             <h1 className="gear-page-title">
               {isEn ? 'AI Expedition Gear Inspection' : 'AI Thẩm Định & Soát Đồ Hành Trang'}
             </h1>
             <p className="gear-page-lead">
               {isEn
-                ? 'Upload a photo of your trekking gear, backpack or footwear. Our lightweight Edge YOLOv8 AI detects equipment instantly with bounding boxes, cross-referencing expedition terrain safety before departure.'
-                : 'Chụp hoặc tải lên hình ảnh giày trekking, balo, lều trại hay trang bị của bạn. Mô hình Edge AI YOLOv8 sẽ nhận diện tức thì và đối chiếu độ an toàn thực tế theo từng cung đường dã ngoại.'}
+                ? 'Upload a photo of your trekking gear, backpack or footwear. Our lightweight Edge YOLO26 AI detects equipment instantly with bounding boxes, cross-referencing expedition terrain safety before departure.'
+                : 'Chụp hoặc tải lên hình ảnh giày trekking, balo, lều trại hay trang bị của bạn. Mô hình Edge AI YOLO26 sẽ nhận diện tức thì và đối chiếu độ an toàn thực tế theo từng cung đường dã ngoại.'}
             </p>
           </div>
         </div>
@@ -159,13 +144,13 @@ export default function GearVisionPage() {
             </p>
             <h2>
               {isEn
-                ? '8 Essential Trekking Categories Recognized by YOLOv8'
+                ? '8 Essential Trekking Categories Recognized by YOLO26'
                 : '8 Danh Mục Trang Bị Leo Núi Mô Hình Tự Động Nhận Diện'}
             </h2>
             <p className="small muted" style={{ maxWidth: 640 }}>
               {isEn
-                ? 'Custom-trained YOLOv8 Nano architecture with specialized multi-class dataset, enabling sub-50ms inference with zero token consumption.'
-                : 'Mô hình YOLOv8 Nano được huấn luyện chuyên sâu trên tập dữ liệu đồ dã ngoại thực tế, cho tốc độ phản hồi dưới 50ms và hoàn toàn không tiêu tốn token AI.'}
+                ? 'Custom-trained YOLO26 Nano architecture with specialized multi-class dataset, enabling sub-50ms inference with zero token consumption.'
+                : 'Mô hình YOLO26 Nano được huấn luyện chuyên sâu trên tập dữ liệu đồ dã ngoại thực tế, cho tốc độ phản hồi dưới 50ms và hoàn toàn không tiêu tốn token AI.'}
             </p>
           </div>
 
@@ -193,8 +178,8 @@ export default function GearVisionPage() {
                 <h4>{isEn ? 'Cascade 2-Tier AI Architecture' : 'Kiến Trúc AI Phân Tầng 2 Cấp'}</h4>
                 <p className="small muted">
                   {isEn
-                    ? 'Tier 1 runs lightweight local YOLOv8 detection for standard gear (0 Token). Tier 2 activates Gemini Multimodal Vision if uncommon items require deeper textual reasoning.'
-                    : 'Tầng 1 sử dụng YOLOv8 xử lý tại chỗ siêu tốc giúp tiết kiệm 100% token. Tầng 2 tự động kích hoạt Gemini Multimodal Vision khi xuất hiện vật dụng phức tạp cần suy luận chuyên sâu.'}
+                    ? 'Tier 1 runs lightweight local YOLO26 detection for standard gear (0 Token). Tier 2 activates Gemini Multimodal Vision if uncommon items require deeper textual reasoning.'
+                    : 'Tầng 1 sử dụng YOLO26 xử lý tại chỗ siêu tốc giúp tiết kiệm 100% token. Tầng 2 tự động kích hoạt Gemini Multimodal Vision khi xuất hiện vật dụng phức tạp cần suy luận chuyên sâu.'}
                 </p>
               </div>
             </div>

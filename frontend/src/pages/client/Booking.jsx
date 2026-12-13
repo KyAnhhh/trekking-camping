@@ -15,6 +15,9 @@ import {
 import { AuthContext } from "../../context/AuthContext";
 import { tourApi } from "../../api/tourService";
 import { bookingService } from "../../api/bookingService";
+import { gearService } from "../../api/gearService";
+import { promotionService } from "../../api/promotionService";
+import BookingGearSelector from "../../components/gear/BookingGearSelector";
 import useResource from "../../hooks/useResource";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import EmptyState from "../../components/common/EmptyState";
@@ -32,6 +35,17 @@ export default function Booking() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [gearSelection, setGearSelection] = useState({
+    items: [],
+    rentalDays: 1,
+    rentalFee: 0,
+    depositFee: 0,
+    totalGearPayable: 0,
+  });
+  const [voucherCode, setVoucherCode] = useState("");
+  const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const [voucherError, setVoucherError] = useState("");
+  const [checkingVoucher, setCheckingVoucher] = useState(false);
   const [form, setForm] = useState({
     contactName: user?.fullName || "",
     contactEmail: user?.email || "",
@@ -80,10 +94,34 @@ export default function Booking() {
         ...payload,
         scheduleId: selected.id,
         numberOfPax: pax,
+        voucherCode: appliedVoucher?.code || null,
       });
-      navigate("/my-bookings/" + response.data.data.id, {
+      const createdBooking = response.data.data;
+      let gearOrderCode = null;
+      if (gearSelection.items?.length > 0) {
+        try {
+          const gearRes = await gearService.createOrder({
+            bookingId: createdBooking.id,
+            startDate: selected.departureDate,
+            endDate: selected.returnDate || selected.departureDate,
+            pickupNote: payload.specialRequirements || null,
+            items: gearSelection.items.map(({ gearItemId, quantity }) => ({
+              gearItemId,
+              quantity,
+            })),
+          });
+          gearOrderCode = gearRes.data?.data?.orderCode || null;
+        } catch (gearErr) {
+          // Tour booking succeeded; pass gear error notice cleanly to BookingDetail
+          gearOrderCode = null;
+        }
+      }
+      navigate("/my-bookings/" + createdBooking.id, {
         replace: true,
-        state: { bookingCode: response.data.data.bookingCode },
+        state: {
+          bookingCode: createdBooking.bookingCode,
+          gearOrderCode,
+        },
       });
     } catch (err) {
       setError(errorMessage(err));
@@ -250,6 +288,17 @@ export default function Booking() {
               </label>
             </div>
           </fieldset>
+          <fieldset disabled={busy}>
+            <legend>
+              <span className="step-number">4</span> Thuê đồ dã ngoại (tùy chọn)
+            </legend>
+            <BookingGearSelector
+              startDate={selected?.departureDate}
+              endDate={selected?.returnDate || selected?.departureDate}
+              disabled={busy}
+              onChange={setGearSelection}
+            />
+          </fieldset>
           <p className="small muted">
             <ShieldCheck size={16} /> Chỗ được giữ tối đa 48 giờ và không quá
             ngày khởi hành trong khi hoàn tất khai báo/xem xét. Chưa thanh toán
@@ -292,10 +341,75 @@ export default function Booking() {
               {selected.pickupPoint}
             </p>
           )}
+          {gearSelection.items?.length > 0 && (
+            <>
+              <div className="summary-row">
+                <span>Thuê đồ ({gearSelection.rentalDays} ngày)</span>
+                <strong>{money(gearSelection.rentalFee)}</strong>
+              </div>
+              <div className="summary-row">
+                <span>Tiền cọc đồ (hoàn lại)</span>
+                <strong>{money(gearSelection.depositFee)}</strong>
+              </div>
+            </>
+          )}
+          <div style={{ margin: "0.65rem 0" }}>
+            <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+              <input
+                type="text"
+                placeholder="Mã giảm giá (VD: SUMMIT150K)"
+                value={voucherCode}
+                onChange={(e) => {
+                  setVoucherCode(e.target.value.toUpperCase());
+                  if (appliedVoucher) setAppliedVoucher(null);
+                  if (voucherError) setVoucherError("");
+                }}
+                style={{ flex: 1, height: "36px" }}
+              />
+              <button
+                type="button"
+                className="btn btn-outline btn-small"
+                disabled={checkingVoucher || !voucherCode.trim()}
+                onClick={async () => {
+                  setCheckingVoucher(true);
+                  setVoucherError("");
+                  try {
+                    const base = (tour.pricePerPax || 0) * Number(form.numberOfPax || 0);
+                    const res = await promotionService.validateVoucher(voucherCode.trim(), "TOUR", base);
+                    setAppliedVoucher(res.data?.data || null);
+                  } catch (err) {
+                    setAppliedVoucher(null);
+                    setVoucherError(errorMessage(err));
+                  } finally {
+                    setCheckingVoucher(false);
+                  }
+                }}
+                style={{ whiteSpace: "nowrap", height: "36px" }}
+              >
+                {checkingVoucher ? "..." : "Áp dụng"}
+              </button>
+            </div>
+            {appliedVoucher && (
+              <div className="small" style={{ color: "#059669", marginTop: "0.25rem" }}>
+                Giảm {money(appliedVoucher.discountAmount)} ({appliedVoucher.code})
+              </div>
+            )}
+            {voucherError && (
+              <div className="small" style={{ color: "#dc2626", marginTop: "0.25rem" }}>
+                {voucherError}
+              </div>
+            )}
+          </div>
           <div className="summary-total">
             <span>Tổng dự kiến</span>
             <strong>
-              {money((tour.pricePerPax || 0) * Number(form.numberOfPax || 0))}
+              {money(
+                Math.max(
+                  0,
+                  (tour.pricePerPax || 0) * Number(form.numberOfPax || 0) -
+                    Number(appliedVoucher?.discountAmount || 0),
+                ) + (gearSelection.totalGearPayable || 0),
+              )}
             </strong>
           </div>
           <p className="small muted">

@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { AuthContext } from "../../context/AuthContext";
 import { chatService } from "../../api/chatService";
+import { gearService } from "../../api/gearService";
+import BookingGearSelector from "../gear/BookingGearSelector";
 import {
   money,
   dateLabel,
@@ -31,6 +33,14 @@ export default function ChatBookingCard({ tour, suggestedPeople = 1 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [booking, setBooking] = useState(null);
+  const [gearOrder, setGearOrder] = useState(null);
+  const [gearSelection, setGearSelection] = useState({
+    items: [],
+    rentalDays: 1,
+    rentalFee: 0,
+    depositFee: 0,
+    totalGearPayable: 0,
+  });
   const [uncertain, setUncertain] = useState(false);
   const [showBookingForm, setShowBookingForm] = useState(false);
   const requestId = useRef(null);
@@ -108,6 +118,22 @@ export default function ChatBookingCard({ tour, suggestedPeople = 1 }) {
         confirmed: true,
       });
       setBooking(data.data);
+      if (gearSelection.items?.length > 0) {
+        try {
+          const gearRes = await gearService.createOrder({
+            bookingId: data.data.id,
+            startDate: quote.departureDate,
+            endDate: quote.returnDate || quote.departureDate,
+            items: gearSelection.items.map(({ gearItemId, quantity }) => ({
+              gearItemId,
+              quantity,
+            })),
+          });
+          setGearOrder(gearRes.data?.data || null);
+        } catch (gearErr) {
+          // Tour booking succeeded; user can still rent from /gear-rental
+        }
+      }
       setUncertain(false);
     } catch (e) {
       const unknown = !e.response || e.response.status >= 500;
@@ -285,11 +311,25 @@ export default function ChatBookingCard({ tour, suggestedPeople = 1 }) {
           <div className="notice chat-booking-notice">
             <CheckCircle2 size={16} />
             <div>
-              <strong>Đã tạo đơn thành công{booking.bookingCode ? ` (${booking.bookingCode})` : ""}!</strong>
+              <strong>
+                Đã tạo đơn thành công{booking.bookingCode ? ` (${booking.bookingCode})` : ""}
+                {gearOrder?.orderCode ? ` & Đơn thuê đồ (${gearOrder.orderCode})` : ""}!
+              </strong>
               <p>Chưa xác nhận thanh toán. Bạn hãy kiểm tra thông tin và khai báo sức khỏe trong trang đơn.</p>
-              <Link className="btn btn-small btn-lime mt-2" to={`/my-bookings/${booking.id}`}>
-                Khai báo tham gia và xem đơn
-              </Link>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.5rem" }}>
+                <Link className="btn btn-small btn-lime" to={`/my-bookings/${booking.id}`}>
+                  Khai báo tham gia và xem đơn
+                </Link>
+                {gearOrder ? (
+                  <Link className="btn btn-small btn-outline" to="/my-gear-rentals">
+                    Xem đơn thuê đồ ({gearOrder.orderCode})
+                  </Link>
+                ) : (
+                  <Link className="btn btn-small btn-outline" to={`/gear-rental?bookingId=${booking.id}`}>
+                    Thuê đồ cho chuyến này
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -335,8 +375,14 @@ export default function ChatBookingCard({ tour, suggestedPeople = 1 }) {
                       <strong>{quote.title}</strong> · <span>{quote.people} khách</span>
                     </p>
                     <p>
-                      Tổng tiền: <strong>{money(quote.totalAmount)}</strong> ({money(quote.unitPrice)}/khách)
+                      Tổng tiền tour: <strong>{money(quote.totalAmount)}</strong> ({money(quote.unitPrice)}/khách)
                     </p>
+                    {gearSelection.items?.length > 0 && (
+                      <p>
+                        Thuê đồ ({gearSelection.rentalDays} ngày): <strong>{money(gearSelection.rentalFee)}</strong> · Cọc hoàn lại:{" "}
+                        <strong>{money(gearSelection.depositFee)}</strong>
+                      </p>
+                    )}
                     <p className="muted text-xs">
                       {quote.pickupAt
                         ? `Đón tại: ${quote.pickupPoint} (${quote.pickupAt.replace("T", " ")})`
@@ -390,6 +436,16 @@ export default function ChatBookingCard({ tour, suggestedPeople = 1 }) {
                         }}
                       />
                     </label>
+                  </div>
+
+                  <div style={{ margin: "0.65rem 0" }}>
+                    <BookingGearSelector
+                      compact
+                      startDate={quote.departureDate}
+                      endDate={quote.returnDate || quote.departureDate}
+                      disabled={busy || uncertain}
+                      onChange={setGearSelection}
+                    />
                   </div>
 
                   <label className="check-field">

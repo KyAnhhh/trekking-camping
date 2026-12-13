@@ -2,6 +2,24 @@ import React, { createContext, useContext, useEffect, useRef, useState, useCallb
 
 export const BookingSocketContext = createContext(null);
 
+const globalRealtimeListeners = new Set();
+
+export function subscribeRealtime(callback) {
+  globalRealtimeListeners.add(callback);
+  return () => {
+    globalRealtimeListeners.delete(callback);
+  };
+}
+
+export function matchesRealtimeEvent(eventType, filters) {
+  if (!eventType || !filters) return false;
+  if (filters === "ALL") return true;
+  const list = Array.isArray(filters) ? filters : [filters];
+  return list.some((pattern) =>
+    pattern.endsWith("_") ? eventType.startsWith(pattern) : eventType === pattern
+  );
+}
+
 export function getBookingWebSocketUrl() {
   const raw = import.meta.env?.VITE_API_BASE_URL || "http://localhost:8080";
   const clean = String(raw).replace(/\/api\/?$/, "");
@@ -87,6 +105,13 @@ export function BookingSocketProvider({ children }) {
                 console.error("Socket listener error:", err);
               }
             });
+            globalRealtimeListeners.forEach((fn) => {
+              try {
+                fn(data);
+              } catch (err) {
+                console.error("Realtime listener error:", err);
+              }
+            });
 
             // Social proof / activity toasts
             if (data.type === "NEW_BOOKING") {
@@ -98,25 +123,37 @@ export function BookingSocketProvider({ children }) {
               });
             } else if (data.type === "PAYMENT_SUCCESS") {
               const amountStr = data.payload?.amount ? Number(data.payload.amount).toLocaleString("vi-VN") + " đ" : "";
+              const code = data.payload?.bookingCode || data.payload?.gearOrderCode || data.payload?.orderCode || "";
+              const label = code ? `Đơn ${code}` : "Giao dịch";
+              const targetLink = data.payload?.bookingId
+                ? `/my-bookings/${data.payload.bookingId}`
+                : `/my-bookings?tab=rentals`;
               addToast({
                 type: "PAYMENT_SUCCESS",
                 title: "✨ Thanh toán thành công!",
-                message: `Đơn ${data.payload?.bookingCode} vừa hoàn tất thanh toán ${amountStr} qua ${data.payload?.method || "VNPAY"}`,
-                link: `/my-bookings/${data.payload?.bookingId}`,
+                message: `${label} vừa hoàn tất thanh toán ${amountStr} qua ${data.payload?.method || "VNPAY"}`,
+                link: targetLink,
               });
             } else if (data.type === "PAYMENT_FAILED") {
+              const code = data.payload?.bookingCode || data.payload?.gearOrderCode || data.payload?.orderCode || "";
+              const label = code ? `Đơn ${code}` : "Giao dịch";
+              const targetLink = data.payload?.bookingId
+                ? `/my-bookings/${data.payload.bookingId}`
+                : `/my-bookings?tab=rentals`;
               addToast({
                 type: "PAYMENT_FAILED",
                 title: "⚠️ Thanh toán chưa hoàn tất",
-                message: `Đơn ${data.payload?.bookingCode} ${data.payload?.status === 'EXPIRED' ? 'đã hết hạn phiên thanh toán.' : 'thanh toán không thành công.'}`,
-                link: `/my-bookings/${data.payload?.bookingId}`,
+                message: `${label} ${data.payload?.status === 'EXPIRED' ? 'đã hết hạn phiên thanh toán.' : 'thanh toán không thành công.'}`,
+                link: targetLink,
               });
             } else if (data.type === "PAYMENT_REFUND_REQUIRED") {
               const amountStr = data.payload?.amount ? Number(data.payload.amount).toLocaleString("vi-VN") + " đ" : "";
+              const code = data.payload?.bookingCode || data.payload?.gearOrderCode || data.payload?.orderCode || data.payload?.orderId || "";
+              const label = code ? `Đơn ${code}` : "Giao dịch";
               addToast({
                 type: "PAYMENT_REFUND_REQUIRED",
                 title: "🔄 Giao dịch cần hoàn tiền",
-                message: `Đơn ${data.payload?.bookingCode} cần đối soát hoàn tiền (${amountStr})`,
+                message: `${label} cần đối soát hoàn tiền (${amountStr})`,
                 link: `/admin/payments?status=REFUND_REQUIRED`,
               });
             } else if (data.type === "NEW_REVIEW") {
@@ -140,6 +177,40 @@ export function BookingSocketProvider({ children }) {
                 message: `Đơn ${data.payload?.bookingCode} đã hủy. Số chỗ trống đã được hoàn lại.`,
                 link: `/admin/bookings`,
               });
+            } else if (data.type === "NOTIFICATION_CREATED") {
+              const hasToken = Boolean(localStorage.getItem("token"));
+              const currentEmail = (
+                localStorage.getItem("email") ||
+                localStorage.getItem("username") ||
+                ""
+              )
+                .trim()
+                .toLowerCase();
+              const targetEmail = (data.payload?.recipientEmail || "")
+                .trim()
+                .toLowerCase();
+              const link = data.payload?.link || "";
+              const isRecipient =
+                hasToken && currentEmail && targetEmail && targetEmail === currentEmail;
+              if (isRecipient && link.startsWith("/guide-workspace")) {
+                addToast({
+                  type: "GUIDE_ASSIGNMENT",
+                  title: data.payload?.title || "🧭 Cập nhật phân công dẫn đoàn",
+                  message:
+                    data.payload?.body ||
+                    "Lịch dẫn đoàn của bạn vừa có cập nhật mới. Nhấn để xem chi tiết.",
+                  link,
+                });
+              } else if (isRecipient && link.startsWith("/admin/guide-")) {
+                addToast({
+                  type: "GUIDE_RESPONSE",
+                  title: data.payload?.title || "🧭 Phản hồi lịch dẫn đoàn",
+                  message:
+                    data.payload?.body ||
+                    "Hướng dẫn viên vừa cập nhật trạng thái lịch phân công.",
+                  link,
+                });
+              }
             }
           } catch (e) {
             console.warn("Error parsing WebSocket message:", e);

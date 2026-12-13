@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { ArrowUpRight, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Sparkles, Tag } from 'lucide-react';
 import { tourApi } from '../../api/tourService';
 import useResource from '../../hooks/useResource';
 import TourCard from '../../components/tour/TourCard';
 import TourFilter from '../../components/tour/TourFilter';
 import EmptyState from '../../components/common/EmptyState';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+import CardGridSkeleton from '../../components/common/CardGridSkeleton';
 import Reveal from '../../components/common/Reveal';
 import { useLanguage } from '../../context/LanguageContext';
+import {
+  buildDynamicHints,
+  clearTourInterest,
+  readTourInterest,
+  TOUR_INTEREST_EVENT,
+} from '../../utils/tourInterest';
 import '../../components/chat/gear-vision.css';
 
 const loadTours = async () => (await tourApi.getAllTours()).data.data;
@@ -39,6 +46,8 @@ export default function TourList() {
   const query = params.get('q') || '',
     difficulty = params.get('difficulty') || '',
     length = params.get('duration') || '',
+    price = params.get('price') || '',
+    region = params.get('region') || '',
     sort = params.get('sort') || '',
     mode = params.get('mode') || 'semantic';
 
@@ -46,6 +55,19 @@ export default function TourList() {
 
   const [semanticResults, setSemanticResults] = useState(null);
   const [semanticBusy, setSemanticBusy] = useState(false);
+  const [interestedTour, setInterestedTour] = useState(() => readTourInterest());
+
+  useEffect(() => {
+    const syncInterest = (e) => {
+      setInterestedTour(e?.detail !== undefined ? e.detail : readTourInterest());
+    };
+    window.addEventListener(TOUR_INTEREST_EVENT, syncInterest);
+    window.addEventListener('storage', syncInterest);
+    return () => {
+      window.removeEventListener(TOUR_INTEREST_EVENT, syncInterest);
+      window.removeEventListener('storage', syncInterest);
+    };
+  }, []);
 
   const change = (key, value) => {
     const next = new URLSearchParams(params);
@@ -101,6 +123,21 @@ export default function TourList() {
     };
   }, [query, difficulty, length, semanticMode]);
 
+  const matchesExtraFilters = (tour) => {
+    const p = Number(tour.pricePerPax || 0);
+    if (price === 'under-2m' && p >= 2000000) return false;
+    if (price === '2m-3.5m' && (p < 2000000 || p > 3500000)) return false;
+    if (price === 'over-3.5m' && p <= 3500000) return false;
+    if (region) {
+      const loc = (tour.location || '').toLocaleLowerCase('vi');
+      const isNorth =
+        loc.includes('sa pa') || loc.includes('lào cai') || loc.includes('y tý') || loc.includes('bát xát') || loc.includes('phong thổ') || loc.includes('hà giang') || loc.includes('yên bái');
+      if (region === 'north' && !isNorth) return false;
+      if (region === 'central' && isNorth) return false;
+    }
+    return true;
+  };
+
   const keywordTours = (data || []).filter(
     (tour) =>
       (!difficulty || String(tour.difficultyLevel) === difficulty) &&
@@ -108,81 +145,111 @@ export default function TourList() {
         ((tour.title || '') + ' ' + (tour.location || '') + ' ' + (tour.summary || ''))
           .toLocaleLowerCase('vi')
           .includes(query.trim().toLocaleLowerCase('vi'))) &&
-      (!length || (length === 'short' ? tour.durationDays <= 2 : tour.durationDays >= 3)),
+      (!length || (length === 'short' ? tour.durationDays <= 2 : tour.durationDays >= 3)) &&
+      matchesExtraFilters(tour),
   );
 
   const activeEntries =
     semanticMode && query.trim().length >= 2 && semanticResults !== null
-      ? semanticResults.map((item) => ({ tour: item.tour, aiMatch: item }))
+      ? semanticResults
+          .filter((item) => matchesExtraFilters(item.tour))
+          .map((item) => ({ tour: item.tour, aiMatch: item }))
       : keywordTours.map((tour) => ({ tour, aiMatch: null }));
 
   const sortedEntries = [...activeEntries];
   if (sort) {
-    sortedEntries.sort((a, b) =>
-      sort === 'price-asc'
-        ? a.tour.pricePerPax - b.tour.pricePerPax
-        : b.tour.pricePerPax - a.tour.pricePerPax,
-    );
+    sortedEntries.sort((a, b) => {
+      if (sort === 'price-asc') return a.tour.pricePerPax - b.tour.pricePerPax;
+      if (sort === 'price-desc') return b.tour.pricePerPax - a.tour.pricePerPax;
+      if (sort === 'duration-asc') return (a.tour.durationDays || 0) - (b.tour.durationDays || 0);
+      return 0;
+    });
   }
 
-  const examples = isEn ? SEMANTIC_EXAMPLES_EN : SEMANTIC_EXAMPLES_VI;
+  const dynamicHints = buildDynamicHints(interestedTour, isEn);
+  const examples = dynamicHints.length
+    ? dynamicHints
+    : isEn
+      ? SEMANTIC_EXAMPLES_EN
+      : SEMANTIC_EXAMPLES_VI;
+
+  const totalCount = (data || []).length;
+  const isSemanticActive = semanticMode && query.trim().length >= 2 && semanticResults !== null;
+  const hasFilters = Boolean(query || difficulty || length || price || region || sort);
 
   return (
-    <div className="container page-space">
-      <header className="page-heading">
-        <p className="eyebrow">{isEn ? 'EXPLORE WITH TREK & CAMP' : 'KHÁM PHÁ CÙNG TREK & CAMP'}</p>
-        <h1>{isEn ? 'Find your wilderness trail.' : 'Tìm cung đường của bạn.'}</h1>
-        <p>
-          {isEn
-            ? 'From first footsteps to lofty summits — describe what you feel like experiencing, and our AI semantic engine finds the best match.'
-            : 'Từ bước chân đầu tiên đến những đỉnh cao mới — nhập mô tả tự nhiên để AI tìm cung đường sát nhất với ý định của bạn.'}
-        </p>
-      </header>
+    <div className="container page-space tours-explore-page">
+      <section className="tours-hero-banner" aria-labelledby="tours-explore-title">
+        <div className="tours-hero-copy">
+          <h1 id="tours-explore-title">
+            {isEn ? 'Find your wilderness trail.' : 'Tìm cung đường của bạn.'}
+          </h1>
+        </div>
+
+        <div className="tours-hero-aside">
+          <div className="tours-hero-stats">
+            <div className="tours-hero-stat">
+              <strong>{totalCount || '18'}</strong>
+              <span>{isEn ? 'Curated trails' : 'Cung đường chuẩn hóa'}</span>
+            </div>
+            <div className="tours-hero-stat">
+              <strong>3</strong>
+              <span>{isEn ? 'Difficulty tiers' : 'Cấp độ địa hình'}</span>
+            </div>
+            <div className="tours-hero-stat">
+              <strong>AI</strong>
+              <span>{isEn ? 'Semantic matching' : 'Tìm kiếm ngữ nghĩa'}</span>
+            </div>
+          </div>
+          <div className="tours-hero-presets">
+            <button
+              type="button"
+              className={`tours-preset-chip ${difficulty === '1' ? 'is-active' : ''}`}
+              onClick={() => change('difficulty', difficulty === '1' ? '' : '1')}
+            >
+              {isEn ? 'Beginner Friendly' : 'Dễ · Người mới'}
+            </button>
+            <button
+              type="button"
+              className={`tours-preset-chip ${region === 'north' ? 'is-active' : ''}`}
+              onClick={() => change('region', region === 'north' ? '' : 'north')}
+            >
+              {isEn ? 'Northwest Clouds' : 'Săn mây Tây Bắc'}
+            </button>
+            <Link className="tours-preset-link" to="/departures">
+              {isEn ? 'View Departure Calendar' : 'Xem Lịch khởi hành'}
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      </section>
 
       <TourFilter
         query={query}
         difficulty={difficulty}
         length={length}
+        price={price}
+        region={region}
         sort={sort}
         semanticMode={semanticMode}
         onToggleSemantic={toggleSemantic}
         onChange={change}
         onReset={() => setParams({})}
+        hints={examples}
+        interestedTour={interestedTour}
+        onClearInterest={() => clearTourInterest()}
       />
 
-      {semanticMode && (
-        <div className="semantic-hints-bar">
-          <span className="semantic-hints-label">
-            <Sparkles size={13} />
-            {isEn ? 'Try AI semantic queries:' : 'Thử tìm theo ý định:'}
-          </span>
-          <div className="semantic-hints-chips">
-            {examples.map((sample) => (
-              <button
-                key={sample}
-                type="button"
-                className="semantic-hint-chip"
-                onClick={() => change('q', sample)}
-              >
-                {sample}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {(loading && !data) || (semanticBusy && semanticResults === null) ? (
+      {semanticBusy && semanticResults === null ? (
         <LoadingSpinner
           label={
-            semanticBusy
-              ? isEn
-                ? 'Running AI semantic tour matching...'
-                : 'Đang phân tích ngữ nghĩa & xếp hạng tour phù hợp...'
-              : isEn
-                ? 'Loading expeditions...'
-                : 'Đang tải danh sách tour...'
+            isEn
+              ? 'Running AI semantic tour matching...'
+              : 'Đang phân tích ngữ nghĩa & xếp hạng tour phù hợp...'
           }
         />
+      ) : loading && !data ? (
+        <CardGridSkeleton count={6} className="tour-grid" />
       ) : error ? (
         <EmptyState
           error
@@ -192,22 +259,44 @@ export default function TourList() {
         />
       ) : (
         <Reveal>
-          {sortedEntries.length ? (
-            <>
-              {semanticMode && query.trim().length >= 2 && semanticResults !== null && (
-                <p className="semantic-result-banner">
-                  <Sparkles size={15} />
+          <div className="tours-results-bar">
+            <p className="tours-results-count">
+              {isSemanticActive ? (
+                <>
+                  <Sparkles size={15} aria-hidden="true" />
+                  <span>
+                    {isEn
+                      ? `AI matched ${sortedEntries.length} trail(s) for “${query.trim()}”`
+                      : `AI xếp hạng ${sortedEntries.length} cung đường phù hợp nhất với “${query.trim()}”`}
+                  </span>
+                </>
+              ) : (
+                <span>
                   {isEn
-                    ? `AI Semantic Search ranked ${sortedEntries.length} matching expedition(s) for “${query.trim()}”.`
-                    : `Tìm kiếm Ngữ nghĩa AI đã xếp hạng ${sortedEntries.length} cung đường phù hợp với “${query.trim()}”.`}
-                </p>
+                    ? `Showing ${sortedEntries.length} of ${totalCount} expeditions`
+                    : `Hiển thị ${sortedEntries.length} / ${totalCount} cung đường`}
+                </span>
               )}
-              <div className="tour-grid" aria-label={isEn ? 'Tour catalog' : 'Danh sách tour'}>
-                {sortedEntries.map(({ tour, aiMatch }) => (
-                  <TourCard key={tour.id} tour={tour} aiMatch={aiMatch} />
-                ))}
-              </div>
-            </>
+            </p>
+            <div className="tours-results-meta">
+              {hasFilters && (
+                <button type="button" className="tours-clear-inline" onClick={() => setParams({})}>
+                  {isEn ? 'Reset filters' : 'Xóa bộ lọc'}
+                </button>
+              )}
+              <Link className="tours-compare-link" to="/compare">
+                {isEn ? 'Compare selected' : 'Trang so sánh tour'}
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          {sortedEntries.length ? (
+            <div className="tour-grid" aria-label={isEn ? 'Tour catalog' : 'Danh sách tour'}>
+              {sortedEntries.map(({ tour, aiMatch }) => (
+                <TourCard key={tour.id} tour={tour} aiMatch={aiMatch} />
+              ))}
+            </div>
           ) : (
             <EmptyState
               title={isEn ? 'No expeditions match your criteria' : 'Không có chuyến đi phù hợp'}
@@ -225,9 +314,25 @@ export default function TourList() {
         </Reveal>
       )}
 
+      <Reveal className="container section">
+        <div className="tours-promo-strip">
+          <span className="tours-promo-text">
+            <Tag size={16} aria-hidden="true" />
+            <span>
+              {isEn
+                ? <>Active tour vouchers: <strong>TREKNEW10</strong> (-10%) &amp; <strong>SUMMIT150K</strong> (-150.000đ)</>
+                : <>Đang có mã ưu đãi đặt Tour: <strong>TREKNEW10</strong> (-10%) &amp; <strong>SUMMIT150K</strong> (-150.000 đ)</>}
+            </span>
+          </span>
+          <Link className="btn btn-outline btn-small" to="/promotions">
+            {isEn ? 'View all deals' : 'Săn thêm ưu đãi'}
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+        </div>
+      </Reveal>
+
       <Reveal className="container ai-banner">
         <div>
-          <p className="eyebrow">{isEn ? 'TRAIL ASSISTANT' : 'TRỢ LÝ HÀNH TRÌNH'}</p>
           <h2>{isEn ? 'Need help picking your trail?' : 'Chưa chắc chuyến đi nào phù hợp?'}</h2>
           <p>
             {isEn

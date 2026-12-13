@@ -25,8 +25,8 @@
 
 dialog.modal:has(.gear-vision-card),
 dialog.modal.modal-gear-vision {
-  width: min(96vw, 1060px);
-  max-width: 1060px;
+  width: min(94vw, 1360px);
+  max-width: 1360px;
   max-height: 92vh;
   overflow-y: auto;
   overflow-x: hidden;

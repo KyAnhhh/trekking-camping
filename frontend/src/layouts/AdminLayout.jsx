@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { NavLink, Link, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -13,14 +13,47 @@ import {
   Menu,
   X,
   Bell,
+  Backpack,
+  ShieldCheck,
+  Tag,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+import { LanguageContext, translations, useLanguage } from "../context/LanguageContext";
+import { matchesRealtimeEvent, subscribeRealtime } from "../context/BookingSocketContext";
+import { operationsService } from "../api/operationsService";
+import { gearService } from "../api/gearService";
+import { notificationService } from "../api/notificationService";
 import { Brand } from "../components/common/Navbar";
 import NotificationBell from "../components/common/NotificationBell";
+
+function translateVi(path) {
+  if (!path) return "";
+  const keys = path.split(".");
+  let current = translations.vi;
+  for (const key of keys) {
+    if (current && typeof current === "object" && key in current) {
+      current = current[key];
+    } else {
+      return path;
+    }
+  }
+  return typeof current === "string" ? current : path;
+}
+
+const ADMIN_LANGUAGE_VALUE = {
+  language: "vi",
+  setLanguage: () => {},
+  toggleLanguage: () => {},
+  t: translateVi,
+};
 const links = [
   { to: "/admin/guide-reports", label: "Báo cáo chuyến đi", icon: BookOpen },
   { to: "/admin", label: "Tổng quan", icon: LayoutDashboard, end: true },
   { to: "/admin/tours", label: "Tour & lịch khởi hành", icon: Mountain },
+  { to: "/admin/gears", label: "Kho trang bị", icon: Backpack },
+  { to: "/admin/gear-rentals", label: "Đơn thuê đồ", icon: ShieldCheck },
+  { to: "/admin/promotions", label: "Mã giảm giá", icon: Tag },
   { to: "/admin/bookings", label: "Đơn đặt tour", icon: CalendarDays },
   { to: "/admin/payments", label: "Giao dịch & đối soát", icon: CreditCard },
   { to: "/admin/reviews", label: "Đánh giá", icon: MessageSquare },
@@ -33,8 +66,83 @@ const links = [
 ];
 export default function AdminLayout() {
   const { user, logout, loggingOut, logoutError } = useContext(AuthContext);
+  const { theme } = useTheme();
+  const { language } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [badges, setBadges] = useState({});
   const { pathname } = useLocation();
+
+  const loadBadges = useCallback(async () => {
+    try {
+      const [overviewRes, gearOrdersRes, notifRes] = await Promise.allSettled([
+        operationsService.overview(),
+        gearService.adminGetOrders(),
+        notificationService.count(),
+      ]);
+
+      const next = {};
+      if (overviewRes.status === "fulfilled") {
+        const ov = overviewRes.value?.data?.data || {};
+        next["/admin/bookings"] = Number(ov.awaitingReview || 0);
+        next["/admin/payments"] = Number(ov.pendingPayments || 0) + Number(ov.refundRequired || 0);
+        next["/admin/reviews"] = Number(ov.hiddenReviews || 0);
+      }
+      if (gearOrdersRes.status === "fulfilled") {
+        const orders = gearOrdersRes.value?.data?.data || [];
+        next["/admin/gear-rentals"] = orders.filter(
+          (o) =>
+            o.status === "CONFIRMED" ||
+            o.status === "DELIVERED" ||
+            (o.status === "SETTLED" && Number(o.finalRefundAmount || 0) > 0 && !o.depositRefunded)
+        ).length;
+      }
+      if (notifRes.status === "fulfilled") {
+        next["/admin/notifications"] = Number(notifRes.value?.data?.data?.count ?? notifRes.value?.data?.data ?? 0);
+      }
+      setBadges(next);
+    } catch {
+      // ignore badge fetch errors
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBadges();
+  }, [loadBadges, pathname]);
+
+  useEffect(() => {
+    let timer = null;
+    const unsub = subscribeRealtime((ev) => {
+      if (
+        matchesRealtimeEvent(ev?.type, [
+          "BOOKING_",
+          "NEW_BOOKING",
+          "PAYMENT_",
+          "GEAR_",
+          "REVIEW_",
+          "NEW_REVIEW",
+          "NOTIFICATION_",
+          "ADMIN_DATA_UPDATED",
+        ])
+      ) {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          loadBadges();
+        }, 300);
+      }
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub();
+    };
+  }, [loadBadges]);
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", "light");
+    document.documentElement.setAttribute("lang", "vi");
+    return () => {
+      document.documentElement.setAttribute("data-theme", theme);
+      document.documentElement.setAttribute("lang", language);
+    };
+  }, [theme, language]);
   useEffect(() => {
     setOpen(false);
     window.scrollTo(0, 0);
@@ -47,7 +155,8 @@ export default function AdminLayout() {
     return () => document.removeEventListener("keydown", close);
   }, []);
   return (
-    <div className="admin-shell">
+    <LanguageContext.Provider value={ADMIN_LANGUAGE_VALUE}>
+      <div className="admin-shell">
       <a className="skip-link" href="#admin-content">
         Đến nội dung quản trị
       </a>
@@ -70,12 +179,20 @@ export default function AdminLayout() {
         <Brand admin />
         <p className="sidebar-label">KHÔNG GIAN LÀM VIỆC</p>
         <nav aria-label="Quản trị">
-          {links.map(({ to, label, icon: Icon, end }) => (
-            <NavLink to={to} key={to} end={end}>
-              <Icon size={19} />
-              {label}
-            </NavLink>
-          ))}
+          {links.map(({ to, label, icon: Icon, end }) => {
+            const badgeCount = Number(badges[to] || 0);
+            return (
+              <NavLink to={to} key={to} end={end}>
+                <Icon size={19} />
+                <span>{label}</span>
+                {badgeCount > 0 && (
+                  <span className="admin-nav-badge" aria-label={`${badgeCount} mục cần xử lý`}>
+                    {badgeCount > 99 ? "99+" : badgeCount}
+                  </span>
+                )}
+              </NavLink>
+            );
+          })}
         </nav>
         <div className="sidebar-bottom">
           <Link to="/">
@@ -110,5 +227,6 @@ export default function AdminLayout() {
         </main>
       </div>
     </div>
+    </LanguageContext.Provider>
   );
 }

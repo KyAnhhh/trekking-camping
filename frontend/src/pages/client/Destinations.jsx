@@ -182,6 +182,63 @@ export default function Destinations() {
         </div>
       </Reveal>
 
+      {/* Seasonal Trekking Calendar */}
+      <Reveal className="destinations-season-section">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">{isEn ? 'YEAR-ROUND EXPEDITION CALENDAR' : 'LỊCH MÙA TREKKING QUANH NĂM'}</p>
+            <h2>{isEn ? 'Best Trails & Gear Advice by Season' : 'Chọn Cung Đường & Trang Bị Theo 4 Mùa'}</h2>
+          </div>
+          <p className="heading-note">
+            {isEn
+              ? 'Each season transforms mountain ridges dramatically—align your route and rental gear with the climate.'
+              : 'Mỗi mùa mang đến một sắc thái thiên nhiên khác biệt. Chọn đúng thời điểm giúp hành trình an toàn và mãn nhãn nhất.'}
+          </p>
+        </div>
+
+        <div className="seasonal-grid">
+          <article className="seasonal-card">
+            <span className="seasonal-tag"><Sun size={13} /> {isEn ? 'Spring (Feb – Apr)' : 'Mùa Xuân (Tháng 2 – 4)'}</span>
+            <h3>{isEn ? 'Rhododendron Blooms & Clear Ridges' : 'Mùa Hoa Đỗ Quyên & Trời Quang'}</h3>
+            <p>{isEn ? 'Mild daytime warmth, crisp dawn air, and vibrant forest blossoms across Northern peaks and Central Highlands.' : 'Nắng ấm ban ngày, sáng sớm se lạnh, hoa đỗ quyên nở rộ trên các dãy núi Tây Bắc và thông reo Tây Nguyên.'}</p>
+            <div className="seasonal-meta">
+              <strong>{isEn ? 'Suggested:' : 'Gợi ý:'}</strong> Fansipan, Bạch Mộc, Mũi Đôi<br />
+              <strong>{isEn ? 'Gear:' : 'Trang bị:'}</strong> {isEn ? 'Windbreaker, trekking poles' : 'Áo khoác gió, gậy trợ lực'}
+            </div>
+          </article>
+
+          <article className="seasonal-card">
+            <span className="seasonal-tag"><CloudRain size={13} /> {isEn ? 'Summer (May – Aug)' : 'Mùa Hạ (Tháng 5 – 8)'}</span>
+            <h3>{isEn ? 'Waterfalls, Moss Forests & Coastal Sunrises' : 'Thác Nước Hùng Vĩ & Rừng Rêu Xanh'}</h3>
+            <p>{isEn ? 'Lush emerald canopies and roaring waterfalls; afternoon showers call for waterproof shell layers and leech protection.' : 'Thác K50 và rừng rêu Bidoup đạt độ xanh mướt nhất; cần áo mưa chống thấm và vớ chống vắt rừng.'}</p>
+            <div className="seasonal-meta">
+              <strong>{isEn ? 'Suggested:' : 'Gợi ý:'}</strong> Thác K50, Bidoup, Cát Tiên<br />
+              <strong>{isEn ? 'Gear:' : 'Trang bị:'}</strong> {isEn ? 'Waterproof boots, first-aid & spray' : 'Giày chống thấm, túi y tế & xịt vắt'}
+            </div>
+          </article>
+
+          <article className="seasonal-card">
+            <span className="seasonal-tag"><Mountain size={13} /> {isEn ? 'Autumn (Sep – Nov)' : 'Mùa Thu (Tháng 9 – 11)'}</span>
+            <h3>{isEn ? 'Golden Grasslands & Sea of Clouds' : 'Đồi Cỏ Vàng & Biển Mây Bồng Bềnh'}</h3>
+            <p>{isEn ? 'The prime trekking window nationwide: dry trails, golden reed plateaus, and breathtaking morning cloud inversions.' : 'Mùa vàng trekking trên khắp cả nước: đường khô ráo, đồi cỏ cháy Tà Năng và biển mây Tà Xùa – Lảo Thẩn.'}</p>
+            <div className="seasonal-meta">
+              <strong>{isEn ? 'Suggested:' : 'Gợi ý:'}</strong> Tà Năng – Phan Dũng, Tà Xùa, Lảo Thẩn<br />
+              <strong>{isEn ? 'Gear:' : 'Trang bị:'}</strong> {isEn ? '2-layer tent, 50L backpack' : 'Lều 2 lớp PU3000, balo 50L'}
+            </div>
+          </article>
+
+          <article className="seasonal-card">
+            <span className="seasonal-tag"><Compass size={13} /> {isEn ? 'Winter (Dec – Jan)' : 'Mùa Đông (Tháng 12 – 1)'}</span>
+            <h3>{isEn ? 'Frosty Summits & Stargazing Camps' : 'Chinh Phục Đỉnh Lạnh & Cắm Trại Đêm'}</h3>
+            <p>{isEn ? 'Summit temperatures can drop near 0°C in the North while Dalat pine hills stay crisp and dry for night glamping.' : 'Đỉnh núi phía Bắc xuống sát 0°C, trời quang săn sao tuyệt đẹp; Đà Lạt & Lạc Dương se lạnh lý tưởng cắm trại.'}</p>
+            <div className="seasonal-meta">
+              <strong>{isEn ? 'Suggested:' : 'Gợi ý:'}</strong> Chư Yang Sin, Lạc Dương, Hồ Tuyền Lâm<br />
+              <strong>{isEn ? 'Gear:' : 'Trang bị:'}</strong> {isEn ? '-5°C sleeping bag, insulated mat' : 'Túi ngủ âm độ (-5°C), thảm cách nhiệt'}
+            </div>
+          </article>
+        </div>
+      </Reveal>
+
       {/* Direct AI Consultation CTA */}
       <Reveal className="container ai-banner">
         <div>

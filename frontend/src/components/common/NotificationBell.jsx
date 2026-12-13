@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { AuthContext } from '../../context/AuthContext';
+import { matchesRealtimeEvent, subscribeRealtime } from '../../context/BookingSocketContext';
 import { notificationService } from '../../api/notificationService';
 import '../../styles/workspace.css';
 export default function NotificationBell() {
@@ -24,7 +25,12 @@ export default function NotificationBell() {
     const timer = setInterval(update, 60000);
     document.addEventListener('visibilitychange', update);
     window.addEventListener('notifications:changed', update);
-    return () => { active = false; controller.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', update); window.removeEventListener('notifications:changed', update); };
+    const unsubSocket = subscribeRealtime((ev) => {
+      if (matchesRealtimeEvent(ev?.type, ['NOTIFICATION_', 'GUIDE_', 'BOOKING_', 'PAYMENT_', 'GEAR_RENTAL_'])) {
+        update();
+      }
+    });
+    return () => { active = false; controller.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', update); window.removeEventListener('notifications:changed', update); unsubSocket(); };
   }, [identity]);
   if (!user) return null;
   return <Link className="notification-bell icon-btn" to={["ROLE_ADMIN", "ADMIN"].includes(user.role) ? '/admin/notifications' : '/notifications'} title={state.error ? 'Chưa cập nhật được thông báo' : 'Thông báo'}

@@ -5,6 +5,7 @@ import { reviewService } from '../../api/reviewService';
 import useResource from '../../hooks/useResource';
 import EmptyState from '../common/EmptyState';
 import LoadingSpinner from '../common/LoadingSpinner';
+import { landscape, mediaUrl, tourImage } from '../../utils/tour';
 import { useLanguage } from '../../context/LanguageContext';
 
 function ReviewList({ tours }) {
@@ -63,19 +64,51 @@ function ReviewList({ tours }) {
         </p>
       )}
       <div className="home-review-grid">
-        {data.items.map((review) => (
+        {data.items.map((review) => {
+          const coverPhoto = review.photos?.[0]?.url ? mediaUrl(review.photos[0].url) : tourImage(review.tour);
+          return (
           <article key={`${review.tour.id}-${review.id}`} className="home-review">
-            <MessageSquareQuote size={24} aria-hidden="true" />
-            <p className="review-score">{review.rating}/5 {isEn ? "stars" : "sao"}</p>
+            <div className="home-review-media">
+              <img
+                src={coverPhoto}
+                alt={review.tour?.title || (isEn ? "Journey photo" : "Ảnh hành trình")}
+                loading="lazy"
+                onError={(e) => {
+                  if (e.currentTarget.src !== landscape) {
+                    e.currentTarget.src = landscape;
+                  }
+                }}
+              />
+            </div>
+            <div className="home-review-meta">
+              <MessageSquareQuote size={20} aria-hidden="true" />
+              <p className="review-score">{review.rating}/5 {isEn ? "stars" : "sao"}</p>
+            </div>
             <blockquote>
               {review.comment || (isEn ? "Trekker rated this journey." : "Khách đã gửi điểm đánh giá cho chuyến đi.")}
             </blockquote>
-            <p className="review-author">{review.author || (isEn ? "Trekker" : "Khách hàng")}</p>
+            {review.photos?.length > 1 && (
+              <div className="home-review-thumbs">
+                {review.photos.slice(1, 4).map((p) => (
+                  <img
+                    key={p.id}
+                    src={mediaUrl(p.url)}
+                    alt={isEn ? "Trip proof photo" : "Ảnh thực tế chuyến đi"}
+                    loading="lazy"
+                  />
+                ))}
+              </div>
+            )}
+            <p className="review-author">
+              {review.author || (isEn ? "Trekker" : "Khách hàng")}
+              {review.verified ? (isEn ? " · Verified Trip" : " · Đã đi tour") : ""}
+            </p>
             <Link to={`/tours/${review.tour.slug}`}>
               {isEn ? `View tour ${review.tour.title}` : `Xem tour ${review.tour.title}`}
             </Link>
           </article>
-        ))}
+          );
+        })}
       </div>
     </>
   );

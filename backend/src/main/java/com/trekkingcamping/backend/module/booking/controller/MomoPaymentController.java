@@ -12,14 +12,19 @@ import org.springframework.web.bind.annotation.*;
 public class MomoPaymentController {
     private final MomoPaymentService service;
     public MomoPaymentController(MomoPaymentService service) { this.service = service; }
-    public record StartRequest(Long bookingId) {}
+    public record StartRequest(Long bookingId, Long rentalOrderId) {
+        public StartRequest(Long bookingId) { this(bookingId, null); }
+    }
 
     @PostMapping("/start")
     public ApiResponse<MomoPaymentService.Checkout> start(@AuthenticationPrincipal String email,
                                                          @RequestBody StartRequest request) {
+        if (request.rentalOrderId() != null && request.rentalOrderId() > 0) {
+            return response(service.startGearRental(email, request.rentalOrderId()));
+        }
         if (request.bookingId() == null || request.bookingId() <= 0) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
-                    "Mã đơn đặt tour không hợp lệ.");
+                    "Mã đơn thanh toán không hợp lệ.");
         }
         return response(service.start(email, request.bookingId()));
     }

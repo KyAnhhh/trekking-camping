@@ -51,6 +51,22 @@
   border-left-color: #eab308;
 }
 
+.realtime-toast-card.type-guide {
+  border-left-color: #0d9488;
+}
+
+.realtime-toast-card.is-clickable .realtime-toast-body {
+  cursor: pointer;
+}
+
+.realtime-toast-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
 .realtime-toast-icon-wrap {
   width: 36px;
   height: 36px;
@@ -61,6 +77,11 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.type-guide .realtime-toast-icon-wrap {
+  background: #f0fdfa;
+  color: #0f766e;
 }
 
 .type-payment .realtime-toast-icon-wrap {

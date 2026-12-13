@@ -98,14 +98,24 @@ public class GuideService {
         for(var a:old)if(!next.contains(a))entityManager.persist(new GuideAssignmentEvent(scheduleId,a.getGuide().getId(),actor,"REMOVED",reason));
         for(var a:next)if(!old.contains(a))entityManager.persist(new GuideAssignmentEvent(scheduleId,a.getGuide().getId(),actor,"ASSIGNED",reason+" · "+a.getRole()));
         String change=UUID.randomUUID().toString();
+        List<String> affectedEmails = new ArrayList<>();
         for(Guide g:locked.values()) {
             String before=old.stream().filter(a->a.getGuide().getId().equals(g.getId())).map(ScheduleGuide::getRole).findFirst().orElse(null);
             String after=next.stream().filter(a->a.getGuide().getId().equals(g.getId())).map(ScheduleGuide::getRole).findFirst().orElse(null);
             boolean changed=old.stream().anyMatch(a->a.getGuide().getId().equals(g.getId())&&!next.contains(a))||next.stream().anyMatch(a->a.getGuide().getId().equals(g.getId())&&!old.contains(a));
-            if(g.getUser()!=null && changed)
+            if(g.getUser()!=null && changed) {
+                if (g.getUser().getEmail() != null) affectedEmails.add(g.getUser().getEmail());
                 notifications.emit(g.getUser(),"assignment:"+scheduleId+":"+change,"Cập nhật phân công hướng dẫn",
                     after==null?"Bạn đã được gỡ khỏi lịch phân công. Xem lịch làm việc hiện tại.":"Bạn có phân công mới hoặc thay đổi vai trò. Đăng nhập để xem lịch làm việc.","/guide-workspace");
+            }
         }
+        Map<String, Object> wsPayload = new LinkedHashMap<>();
+        wsPayload.put("scheduleId", scheduleId);
+        if (schedule.getTour() != null && schedule.getTour().getTitle() != null) {
+            wsPayload.put("tourTitle", schedule.getTour().getTitle());
+        }
+        wsPayload.put("recipientEmails", affectedEmails);
+        notifications.broadcastAfterCommit("GUIDE_ASSIGNMENT_UPDATED", wsPayload);
         // Explicit replacement removes legacy data; old rows are otherwise left untouched.
         schedule.setGuideName(null); schedule.setGuidePhone(null);
         return new Team(next.stream().map(this::member).toList(), null, null);
@@ -162,12 +172,14 @@ public class GuideService {
         if (r.phone() != null && !r.phone().isBlank() && !r.phone().matches("[+0-9 ().-]{6,30}")) throw new IllegalArgumentException("Số điện thoại không hợp lệ.");
         if (r.email() != null && !r.email().isBlank() && !r.email().matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) throw new IllegalArgumentException("Email không hợp lệ.");
         if (r.experienceSince() != null && (r.experienceSince() < 1960 || r.experienceSince() > today().getYear())) throw new IllegalArgumentException("Năm bắt đầu kinh nghiệm không hợp lệ.");
+        if (r.dailyRate() != null && (r.dailyRate().compareTo(java.math.BigDecimal.ZERO) < 0 || r.dailyRate().compareTo(new java.math.BigDecimal("100000000")) > 0)) throw new IllegalArgumentException("Thù lao/ngày không hợp lệ.");
         if (r.active() == null) throw new IllegalArgumentException("Thiếu trạng thái hoạt động.");
     }
     private void text(String value, int max, boolean required) { if ((required && (value == null || value.isBlank())) || (value != null && value.length() > max)) throw new IllegalArgumentException("Thông tin hồ sơ bị thiếu hoặc quá dài."); }
     private void apply(Guide g, Edit r) {
         g.setCode(r.code().trim()); g.setFullName(r.fullName().trim()); g.setBio(r.bio()); g.setExperienceSince(r.experienceSince());
         g.setSpecialties(r.specialties()); g.setLanguages(r.languages()); g.setPhone(r.phone()); g.setEmail(r.email()); g.setActive(r.active());
+        g.setDailyRate(r.dailyRate());
     }
     private LocalDate today() { return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")); }
     private ResponseStatusException notFound() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hướng dẫn viên hoặc chuyến đi."); }

@@ -79,7 +79,7 @@ p {
   color: var(--forest);
 }
 .container {
-  width: min(1240px, calc(100% - 64px));
+  width: min(1440px, calc(100% - 64px));
   margin-inline: auto;
 }
 .section {
@@ -90,14 +90,25 @@ p {
   min-height: 60vh;
 }
 .page-heading {
-  margin: 25px 0 38px;
-  max-width: 800px;
+  margin: 25px 0 30px;
+  max-width: 960px;
 }
-.page-heading > p:last-child {
-  color: var(--muted);
+.page-heading > p,
+.admin-page-heading p,
+.journal-heading > p,
+.chat-page-header p,
+.gear-rental-hero .lead {
+  display: none !important;
+}
+.page-heading h1,
+.admin-page-heading h1 {
+  margin-bottom: 0;
 }
 .eyebrow {
-  display: flex;
+  display: none !important;
+}
+.tour-card-body .eyebrow {
+  display: flex !important;
   align-items: center;
   gap: 7px;
   color: var(--forest);
@@ -105,10 +116,7 @@ p {
   font-weight: 600;
   letter-spacing: 0.15em;
   line-height: 1.6;
-  margin-bottom: 18px;
-}
-.eyebrow.light {
-  color: #edf2e3;
+  margin-bottom: 12px;
 }
 .muted {
   color: var(--muted);
@@ -361,7 +369,7 @@ p {
   color: var(--forest);
 }
 .container {
-  width: min(1240px, calc(100% - 64px));
+  width: min(1440px, calc(100% - 64px));
   margin-inline: auto;
 }
 .section {
@@ -372,14 +380,25 @@ p {
   min-height: 60vh;
 }
 .page-heading {
-  margin: 25px 0 38px;
-  max-width: 800px;
+  margin: 25px 0 30px;
+  max-width: 960px;
 }
-.page-heading > p:last-child {
-  color: var(--muted);
+.page-heading > p,
+.admin-page-heading p,
+.journal-heading > p,
+.chat-page-header p,
+.gear-rental-hero .lead {
+  display: none !important;
+}
+.page-heading h1,
+.admin-page-heading h1 {
+  margin-bottom: 0;
 }
 .eyebrow {
-  display: flex;
+  display: none !important;
+}
+.tour-card-body .eyebrow {
+  display: flex !important;
   align-items: center;
   gap: 7px;
   color: var(--forest);
@@ -387,10 +406,7 @@ p {
   font-weight: 600;
   letter-spacing: 0.15em;
   line-height: 1.6;
-  margin-bottom: 18px;
-}
-.eyebrow.light {
-  color: #edf2e3;
+  margin-bottom: 12px;
 }
 .muted {
   color: var(--muted);
@@ -625,7 +641,8 @@ p {
 .search-dock {
   position: relative;
   z-index: 2;
-  margin-top: -44px;
+  margin-top: 28px;
+  margin-bottom: 12px;
 }
 .trip-search {
   display: grid;
@@ -1209,33 +1226,40 @@ fieldset {
   color: var(--forest);
 }
 .modal {
-  width: min(480px, calc(100% - 32px));
+  width: min(680px, calc(100% - 32px));
+  max-height: 90vh;
+  overflow-y: auto;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 15px;
+  border-radius: 18px;
   color: var(--ink);
-  box-shadow: var(--shadow);
+  box-shadow: 0 24px 64px rgba(12, 36, 29, 0.22);
+}
+.modal.modal-wide {
+  width: min(860px, calc(100% - 32px));
 }
 .modal::backdrop {
   background: #0c241d80;
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(4px);
 }
 .modal-content {
-  padding: 26px;
+  padding: 28px 32px;
 }
 .modal-content header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  margin-bottom: 17px;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
 }
 .modal-content h2 {
-  font-size: 1.35rem;
+  font-size: 1.4rem;
   margin: 0;
 }
 .modal-content p {
-  font-size: 0.82rem;
+  font-size: 0.92rem;
   color: var(--muted);
 }
 .modal-actions {

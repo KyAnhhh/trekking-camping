@@ -134,18 +134,52 @@ export default function Planner() {
     setActiveTab('ai-chat');
   };
 
+  const handleQuickTemplate = (destination, days) => {
+    if (!user) {
+      setLoginPromptOpen(true);
+      return;
+    }
+    setForm((prev) => ({ ...prev, destination, days }));
+    setQuickModalOpen(true);
+  };
+
   const content = current?.content;
 
   return (
-    <div className="container page-space planner-page">
-      <header className="page-heading">
-        <p className="eyebrow">
-          <Compass size={16} /> SỔ TAY HÀNH TRÌNH
-        </p>
-        <h1>Một chuyến đi theo nhịp của bạn.</h1>
-        <p className="muted">
-          Trò chuyện trực tiếp cùng Trợ lý AI hoặc tùy chỉnh biểu mẫu để tạo lộ trình từng ngày và lưu vào tài khoản.
-        </p>
+    <div className="container planner-page">
+      <header className="planner-hero-bar">
+        <div className="planner-hero-title">
+          <span className="planner-kicker">
+            <Compass size={14} aria-hidden="true" /> SỔ TAY HÀNH TRÌNH
+          </span>
+          <h1>Một chuyến đi theo nhịp của bạn.</h1>
+        </div>
+
+        {/* Mode Switcher Tabs */}
+        <div className="planner-mode-tabs" role="tablist" aria-label="Phương thức lập lịch trình">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'ai-chat'}
+            className={`planner-mode-tab ${activeTab === 'ai-chat' ? 'active' : ''}`}
+            onClick={() => setActiveTab('ai-chat')}
+          >
+            <Bot size={16} aria-hidden="true" />
+            <span>Trợ lý AI Lập lịch trình</span>
+            <span className="planner-tab-badge">Mới</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'manual-form'}
+            className={`planner-mode-tab ${activeTab === 'manual-form' ? 'active' : ''}`}
+            onClick={() => setActiveTab('manual-form')}
+          >
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            <span>Tùy chỉnh biểu mẫu</span>
+          </button>
+        </div>
       </header>
 
       {failure && (
@@ -159,44 +193,24 @@ export default function Planner() {
         </p>
       )}
 
-      {/* Mode Switcher Tabs */}
-      <div className="planner-mode-tabs" role="tablist" aria-label="Phương thức lập lịch trình">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'ai-chat'}
-          className={`planner-mode-tab ${activeTab === 'ai-chat' ? 'active' : ''}`}
-          onClick={() => setActiveTab('ai-chat')}
-        >
-          <Bot size={17} />
-          <span>Trợ lý AI Lập lịch trình</span>
-          <span className="planner-tab-badge">Mới</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'manual-form'}
-          className={`planner-mode-tab ${activeTab === 'manual-form' ? 'active' : ''}`}
-          onClick={() => setActiveTab('manual-form')}
-        >
-          <SlidersHorizontal size={16} />
-          <span>Tùy chỉnh biểu mẫu chi tiết</span>
-        </button>
-      </div>
-
       <div className="planner-layout">
         {/* Left Column: Either AI Chat Assistant or Manual Form */}
         {activeTab === 'ai-chat' ? (
           <section className="planner-chat-panel-container">
             <div className="planner-tab-header">
-              <h2>
-                <Sparkles size={17} />
-                Trợ lý AI Lên Lịch Trình
-              </h2>
-              <p className="small muted">
-                Nhắn yêu cầu hoặc chọn gợi ý bên dưới. AI sẽ tự động lên kế hoạch và bạn có thể lưu thành Lịch trình chính thức.
-              </p>
+              <div>
+                <h2>
+                  <Sparkles size={16} aria-hidden="true" />
+                  Trợ lý AI Lên Lịch Trình
+                </h2>
+                <p className="small muted">
+                  Nhắn nhu cầu hoặc chọn gợi ý bên dưới để AI phác thảo lộ trình, sau đó lưu thành Lịch trình chính thức.
+                </p>
+              </div>
+              <span className="planner-chat-mode-pill">
+                <CalendarDays size={13} aria-hidden="true" />
+                Lập lịch trình
+              </span>
             </div>
             <ChatPanel
               compact={false}
@@ -206,7 +220,7 @@ export default function Planner() {
             />
           </section>
         ) : (
-          <section className="panel">
+          <section className="panel planner-form-panel">
             <h2>Bạn muốn đi đâu?</h2>
             <ModelSelector variant="card" disabled={busy} />
             {modelError && <p role="alert" className="notice">{modelError}</p>}
@@ -438,20 +452,84 @@ export default function Planner() {
             </article>
           ) : (
             !busy && (
-              <div className="panel">
-                <EmptyState
-                  title="Bắt đầu lên kế hoạch cho chuyến đi"
-                  description="Hãy trò chuyện với Trợ lý AI ở bên cạnh hoặc điền biểu mẫu. AI sẽ tự động phân tích và tạo lịch trình chi tiết từng ngày, danh sách trang bị và đề xuất tour phù hợp nhất."
-                />
-                <div className="planner-preview-actions" style={{ justifyContent: 'center', marginTop: 16 }}>
+              <div className="panel planner-empty-card">
+                <div className="planner-empty-head">
+                  <span className="planner-empty-icon">
+                    <Compass size={22} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h2>Bắt đầu lên kế hoạch cho chuyến đi</h2>
+                    <p className="muted">
+                      Trò chuyện với Trợ lý AI ở cột bên trái hoặc chọn nhanh một mẫu gợi ý bên dưới để tạo lộ trình chi tiết.
+                    </p>
+                  </div>
+                </div>
+
+                <ul className="planner-feature-list">
+                  <li>
+                    <span className="planner-feature-num">01</span>
+                    <div>
+                      <strong>Lộ trình Sáng – Chiều – Tối từng ngày</strong>
+                      <small>Chia chặng hợp lý theo số ngày, nhịp độ di chuyển và điểm hạ trại.</small>
+                    </div>
+                  </li>
+                  <li>
+                    <span className="planner-feature-num">02</span>
+                    <div>
+                      <strong>Lưu ý trang bị & an toàn thực địa</strong>
+                      <small>Gợi ý vật dụng thiết yếu theo độ cao, thời tiết và mức thể lực.</small>
+                    </div>
+                  </li>
+                  <li>
+                    <span className="planner-feature-num">03</span>
+                    <div>
+                      <strong>Đối chiếu tour mở bán thực tế</strong>
+                      <small>Tự động gợi ý các lịch khởi hành khớp ngân sách và ngày đi của bạn.</small>
+                    </div>
+                  </li>
+                </ul>
+
+                <div className="planner-template-section">
+                  <span className="planner-template-label">Khởi tạo nhanh từ mẫu phổ biến</span>
+                  <div className="planner-template-row">
+                    <button
+                      type="button"
+                      className="planner-template-chip"
+                      onClick={() => handleQuickTemplate('Tà Năng - Phan Dũng', 2)}
+                    >
+                      Tà Năng - Phan Dũng · 2N1Đ
+                    </button>
+                    <button
+                      type="button"
+                      className="planner-template-chip"
+                      onClick={() => handleQuickTemplate('Fansipan - Sa Pa', 2)}
+                    >
+                      Săn mây Fansipan · 2N1Đ
+                    </button>
+                    <button
+                      type="button"
+                      className="planner-template-chip"
+                      onClick={() => handleQuickTemplate('Bidoup - Đà Lạt', 3)}
+                    >
+                      Bidoup - Đà Lạt · 3N2Đ
+                    </button>
+                  </div>
+                </div>
+
+                <div className="planner-empty-footer">
                   <button
                     type="button"
-                    className="btn btn-small"
+                    className="btn"
                     onClick={handleSamplePlan}
                   >
-                    <Sparkles size={14} />
+                    <Sparkles size={15} aria-hidden="true" />
                     Tạo lịch trình Tà Năng mẫu ngay
                   </button>
+                  {saved?.length > 0 && (
+                    <a className="planner-saved-jump" href="#saved-plans-section">
+                      Xem {saved.length} lịch trình đã lưu ↓
+                    </a>
+                  )}
                 </div>
               </div>
             )
@@ -460,11 +538,16 @@ export default function Planner() {
       </div>
 
       {/* Saved Plans Section */}
-      <section className="panel planner-saved">
-        <h2>Lịch trình đã lưu</h2>
-        <p className="muted">
-          Tối đa 50 lịch trình. Có thể tạo lịch mới sau một phút.
-        </p>
+      <section id="saved-plans-section" className="panel planner-saved">
+        <div className="planner-saved-head">
+          <div>
+            <h2>Lịch trình đã lưu</h2>
+            <p className="muted">
+              Tối đa 50 lịch trình. Có thể tạo lịch mới sau một phút.
+            </p>
+          </div>
+          <span className="planner-saved-count">{saved?.length || 0} / 50</span>
+        </div>
         {loading ? (
           <LoadingSpinner />
         ) : error ? (
@@ -574,7 +657,7 @@ export default function Planner() {
                   type="number"
                   min="50000"
                   max="100000000"
-                  step="100000"
+                  step="50000"
                   required
                   value={form.budgetPerPerson}
                   onChange={update}

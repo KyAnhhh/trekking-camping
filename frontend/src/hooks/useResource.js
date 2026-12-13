@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchWithDedupe, getCache, normalizeKey, setCache, subscribeCache } from '../utils/cache';
+import { matchesRealtimeEvent, subscribeRealtime } from '../context/BookingSocketContext';
 
 /**
  * Enhanced data fetching hook with Caching, SWR, and Deduplication.
@@ -18,6 +19,7 @@ export default function useResource(loader, options = {}) {
     ttl = 300000,
     swr = true,
     persist = false,
+    realtimeEvents = null,
   } = opts;
 
   const normKey = normalizeKey(key);
@@ -37,7 +39,10 @@ export default function useResource(loader, options = {}) {
   const reload = useCallback(() => setRevision((value) => value + 1), []);
 
   const loaderRef = useRef(loader);
+  const prevLoaderRef = useRef(loader);
+  const loaderChanged = prevLoaderRef.current !== loader;
   loaderRef.current = loader;
+  prevLoaderRef.current = loader;
 
   // Listen to external cache invalidations
   useEffect(() => {
@@ -68,8 +73,8 @@ export default function useResource(loader, options = {}) {
         isRevalidating: !cached.fresh || revision > 0,
       });
 
-      // If data is fresh and this is not a manual reload, do not hit network
-      if (cached.fresh && revision === 0) {
+      // If data is fresh and this is not a manual reload or filter/loader change, do not hit network
+      if (cached.fresh && revision === 0 && !loaderChanged) {
         return () => {
           active = false;
         };
@@ -109,7 +114,28 @@ export default function useResource(loader, options = {}) {
     return () => {
       active = false;
     };
-  }, [normKey, revision, ttl, persist, swr]);
+  }, [loader, normKey, revision, ttl, persist, swr]);
+
+  const realtimeKey = Array.isArray(realtimeEvents)
+    ? realtimeEvents.join('|')
+    : realtimeEvents || '';
+
+  useEffect(() => {
+    if (!realtimeKey) return;
+    let timer = null;
+    const unsub = subscribeRealtime((event) => {
+      if (matchesRealtimeEvent(event?.type, realtimeEvents)) {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          reload();
+        }, 250);
+      }
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub();
+    };
+  }, [realtimeKey, reload]);
 
   return { ...state, reload };
 }

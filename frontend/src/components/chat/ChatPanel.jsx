@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Camera, Compass, Sparkles, Calendar, BookmarkCheck, ArrowRight, ChevronDown, ChevronUp, X, Lightbulb, MapPin } from 'lucide-react';
+import { ArrowUp, Camera, Compass, Sparkles, BookmarkCheck, ArrowRight, ChevronDown, ChevronUp, X, Lightbulb, MapPin } from 'lucide-react';
 import { useChat } from '../../context/ChatContext';
 import ChatMessage from './ChatMessage';
 import ModelSelector from './ModelSelector';
@@ -147,13 +147,6 @@ export default function ChatPanel({
 
   return (
     <div className={'chat-panel' + (compact ? ' compact' : '') + (plannerMode ? ' planner-chat-mode' : '')}>
-      {plannerMode && (
-        <div className="planner-chat-mode-pill-top">
-          <Calendar size={13} />
-          <span>Chế độ: Trợ lý Lập lịch trình</span>
-        </div>
-      )}
-
       {error && (
         <div className="notice" role="alert">
           {error}

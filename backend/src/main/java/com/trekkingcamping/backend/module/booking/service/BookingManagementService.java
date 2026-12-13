@@ -26,6 +26,9 @@ public class BookingManagementService {
     private final TourScheduleRepository schedules;
     private final UserRepository users;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.trekkingcamping.backend.module.gear.service.GearRentalService gearRentalService;
+
     @org.springframework.beans.factory.annotation.Autowired
     public BookingManagementService(BookingRepository bookings, PaymentTransactionRepository payments,
                                     TourScheduleRepository schedules, UserRepository users,
@@ -85,6 +88,9 @@ public class BookingManagementService {
         if ("FULL".equals(schedule.getStatus())) schedule.setStatus("OPEN");
         schedules.save(schedule);
         booking.setStatus("CANCELLED");
+        if (gearRentalService != null) {
+            gearRentalService.cascadeCancelForBooking(id);
+        }
         notifications.booking(booking,"CANCELLED","Đơn đặt tour đã hủy","Xem chi tiết trạng thái đơn trong tài khoản.");
         booking.setUpdatedAt(LocalDateTime.now());
         bookings.save(booking);
